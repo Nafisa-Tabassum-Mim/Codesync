@@ -10,6 +10,12 @@ class Settings(BaseSettings):
     "http://127.0.0.1:5173",
 ]
 
+    # ---- code execution queue (Feature 12) ----
+    REDIS_URL: str = "redis://localhost:6379/0"
+    EXECUTION_QUEUE: str = "code-execution"  # BullMQ queue name
+    WORKER_CONCURRENCY: int = 2  # programs one worker runs at the same time
+    MAX_ACTIVE_JOBS_PER_USER: int = 2  # queued + running jobs one user may have
+
     model_config = SettingsConfigDict(env_file=".env")
 
 

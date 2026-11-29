@@ -155,6 +155,13 @@ def test_output_limit_wins_over_the_kill_it_caused():
     assert message.startswith("Output limit exceeded: more than 64 KB")
 
 
+def test_cancel_wins_over_the_kill_it_caused():
+    v, message = verdict(exit_code=EXIT_SIGKILL, cancelled=True, oom_killed=True)
+    assert v == Verdict.CANCELLED
+    assert message == "The run was cancelled."
+    assert LIMIT_NAMES.get(v) is None  # cancelling is not a limit
+
+
 def test_limit_words_in_stderr_do_not_matter_if_the_program_succeeded():
     assert verdict(exit_code=0, stderr="print('MemoryError')")[0] == Verdict.OK
 

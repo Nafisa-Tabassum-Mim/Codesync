@@ -98,6 +98,7 @@ class Verdict(str, Enum):
     MEMORY_LIMIT = "memory_limit"
     PROCESS_LIMIT = "process_limit"
     OUTPUT_LIMIT = "output_limit"
+    CANCELLED = "cancelled"  # the user pressed Cancel (Feature 12)
     SYSTEM_ERROR = "system_error"  # our side failed, e.g. Docker is not running
 
 
@@ -147,6 +148,7 @@ def message_for(verdict: Verdict, limits: ResourceLimits) -> str:
             f"The program was stopped and only the first "
             f"{limits.output_bytes // 1024} KB is shown."
         ),
+        Verdict.CANCELLED: "The run was cancelled.",
     }.get(verdict, "")
 
 
@@ -158,13 +160,16 @@ def classify(
     timed_out: bool = False,
     output_exceeded: bool = False,
     oom_killed: bool = False,
+    cancelled: bool = False,
 ) -> tuple[Verdict, str]:
     """Decide why the program stopped. Returns (verdict, message for the user).
 
-    The order matters: the limits we enforce ourselves (output, total time) are
-    checked first, because our `docker kill` also produces exit code 137.
+    The order matters: the things we do ourselves (cancel, output, total time)
+    are checked first, because our `docker kill` also produces exit code 137.
     """
-    if output_exceeded:
+    if cancelled:
+        verdict = Verdict.CANCELLED
+    elif output_exceeded:
         verdict = Verdict.OUTPUT_LIMIT
     elif timed_out:
         verdict = Verdict.TIME_LIMIT

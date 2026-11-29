@@ -8,7 +8,7 @@ MAX_STDIN_CHARS = 64 * 1024
 class ExecuteRequest(BaseModel):
     language: str
     sourceCode: str
-    # input for the program (input(), Scanner, readline); the UI box comes later
+    # text from the "Input (stdin)" box; the program reads it with input(), Scanner, readline
     stdin: str = Field(default="", max_length=MAX_STDIN_CHARS)
 
 
@@ -38,6 +38,7 @@ class RunResult(BaseModel):
         "memory_limit",
         "process_limit",
         "output_limit",
+        "cancelled",
         "system_error",
     ]
     # which limit stopped the program, or None
@@ -51,3 +52,22 @@ class ExecuteResponse(BaseModel):
     language: str
     run: RunResult
     limits: ActiveLimits
+
+
+class JobResult(BaseModel):
+    run: RunResult
+    limits: ActiveLimits
+
+
+class JobResponse(BaseModel):
+    """One queued run and its status (Feature 12)."""
+
+    jobId: str
+    status: Literal["queued", "running", "completed", "failed", "cancelled"]
+    language: str
+    createdAt: float
+    startedAt: float | None = None
+    finishedAt: float | None = None
+    cancelRequested: bool = False
+    result: JobResult | None = None  # set once the program has run
+    error: str | None = None  # set when status is "failed"

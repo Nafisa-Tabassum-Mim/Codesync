@@ -127,6 +127,7 @@ class ProcessRun:
     timed_out: bool
     output_exceeded: bool
     duration_ms: int
+    cancelled: bool = False
 
 
 class _OutputCollector:
@@ -179,11 +180,13 @@ def run_process(
     wall_time_s: float,
     output_limit: int,
     kill: Callable[[subprocess.Popen], None],
+    cancel_event: threading.Event | None = None,
 ) -> ProcessRun:
     """Run `args`, feed it stdin_data and collect its output under the limits.
 
     `kill(proc)` must stop the program. For Docker it runs `docker kill`,
     because killing only the docker client would leave the container running.
+    Setting `cancel_event` (Feature 12: the user pressed Cancel) stops it too.
     """
     started = time.monotonic()
     proc = subprocess.Popen(
@@ -208,7 +211,7 @@ def run_process(
     for t in threads:
         t.start()
 
-    timed_out = False
+    timed_out = cancelled = False
     deadline = started + wall_time_s
     last_kill = 0.0
     while True:
@@ -219,7 +222,10 @@ def run_process(
             pass
         now = time.monotonic()
         if not stopped_at:
-            if now > deadline:
+            if cancel_event is not None and cancel_event.is_set():
+                cancelled = True
+                stop()
+            elif now > deadline:
                 timed_out = True
                 stop()
             last_kill = now
@@ -239,6 +245,7 @@ def run_process(
         timed_out=timed_out,
         output_exceeded=output.exceeded,
         duration_ms=int((time.monotonic() - started) * 1000),
+        cancelled=cancelled,
     )
 
 
@@ -319,7 +326,13 @@ def _ensure_image(image: str) -> None:
         _ready_images.add(image)
 
 
-def _run_sync(runner: Runner, limits: ResourceLimits, source_code: str, stdin: str) -> ExecutionResult:
+def _run_sync(
+    runner: Runner,
+    limits: ResourceLimits,
+    source_code: str,
+    stdin: str,
+    cancel_event: threading.Event | None = None,
+) -> ExecutionResult:
     _ensure_image(runner.image)
     name = f"sandbox-{uuid.uuid4().hex}"
     code_dir = tempfile.mkdtemp(prefix="codesync-", dir=os.environ.get("SANDBOX_TMP_DIR") or None)
@@ -338,6 +351,7 @@ def _run_sync(runner: Runner, limits: ResourceLimits, source_code: str, stdin: s
                 wall_time_s=limits.wall_time_s,
                 output_limit=limits.output_bytes,
                 kill=lambda _proc: _docker_kill(name),
+                cancel_event=cancel_event,
             )
         except FileNotFoundError:
             raise SandboxError("Docker is not installed or not on PATH.") from None
@@ -360,6 +374,7 @@ def _run_sync(runner: Runner, limits: ResourceLimits, source_code: str, stdin: s
         timed_out=run.timed_out,
         output_exceeded=run.output_exceeded,
         oom_killed=oom_killed,
+        cancelled=run.cancelled,
     )
     return ExecutionResult(
         stdout=stdout,
@@ -372,7 +387,13 @@ def _run_sync(runner: Runner, limits: ResourceLimits, source_code: str, stdin: s
     )
 
 
-async def execute_code(language: str, source_code: str, stdin: str = "") -> dict:
+async def execute_code(
+    language: str,
+    source_code: str,
+    stdin: str = "",
+    cancel_event: threading.Event | None = None,
+) -> dict:
+    """Run one program. Called by the worker (Feature 12), never by the web server."""
     runner = RUNNERS.get(language)
     if not runner:
         raise UnsupportedLanguage(language)
@@ -384,7 +405,9 @@ async def execute_code(language: str, source_code: str, stdin: str = "") -> dict
     limits = limits_for(language)
     try:
         # Docker calls block, so run them in a thread and keep the server responsive
-        result = await asyncio.to_thread(_run_sync, runner, limits, source_code, stdin)
+        result = await asyncio.to_thread(
+            _run_sync, runner, limits, source_code, stdin, cancel_event
+        )
     except SandboxError as e:
         result = ExecutionResult(
             stdout="",
@@ -396,3 +419,19 @@ async def execute_code(language: str, source_code: str, stdin: str = "") -> dict
             truncated=False,
         )
     return {"language": language, "run": result.to_dict(), "limits": limits.to_dict()}
+
+
+def prepare_sandbox() -> None:
+    """Called once when the worker starts (Feature 12)."""
+    try:
+        # stopped containers left behind if a worker crashed in the middle of a run
+        _docker("container", "prune", "-f", "--filter", f"label={SANDBOX_LABEL}", timeout=60)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        log.error("Docker is not available; every run will fail until it is.")
+        return
+    # download the language images now, so users' first runs are not slow
+    for image in sorted({r.image for r in RUNNERS.values()}):
+        try:
+            _ensure_image(image)
+        except SandboxError as e:
+            log.error("%s", e)

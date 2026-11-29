@@ -5,6 +5,7 @@ needed: the output cap, the total-time limit and stdin are checked for real.
 """
 import asyncio
 import sys
+import threading
 import time
 
 import pytest
@@ -68,6 +69,23 @@ def test_slow_program_hits_the_total_time_limit():
     r = run("print('before', flush=True)\nimport time\ntime.sleep(30)", wall=1)
     assert r.timed_out
     assert r.stdout.strip() == b"before"  # output printed before the kill is kept
+    assert time.monotonic() - started < 5
+
+
+def test_cancel_stops_a_running_program():
+    """Feature 12: pressing Cancel sets cancel_event, and the runner stops the program."""
+    cancel = threading.Event()
+    threading.Timer(0.5, cancel.set).start()
+    started = time.monotonic()
+    r = run_process(
+        [PY, "-u", "-c", "import time; time.sleep(30)"],
+        b"",
+        wall_time_s=10,
+        output_limit=64 * 1024,
+        kill=lambda proc: proc.kill(),
+        cancel_event=cancel,
+    )
+    assert r.cancelled and not r.timed_out
     assert time.monotonic() - started < 5
 
 

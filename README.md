@@ -60,7 +60,33 @@ python -m pip install -r requirements.txt
 python -m uvicorn main:app --reload --port 8000
 ```
 
-Open `http://localhost:5173` in your browser. Keep Docker running while using the code runner. The first run of a language may take longer because Docker needs to download its runner image.
+Open `http://localhost:5173` in your browser. Keep Docker running while using the code runner.
+
+### Code runner: Redis and the execution worker
+
+Pressing **Run Code** puts a job on a Redis queue (BullMQ). A separate worker process takes jobs off the queue and runs each one in its own Docker container with CPU, memory, process, time and output limits. Without Redis and the worker, runs stay "Queued".
+
+Start Redis once. It keeps running inside Docker until you stop it:
+
+```sh
+docker run -d --name codesync-redis -p 6379:6379 redis:7-alpine
+```
+
+Start the worker in a third terminal, from the `backend` folder with the virtual environment active:
+
+```sh
+python -m app.workers.execution_worker
+```
+
+On its first start the worker downloads the Python, Node and Java images, which can take a few minutes. Optional settings for `backend/.env`:
+
+```text
+REDIS_URL=redis://localhost:6379/0
+WORKER_CONCURRENCY=2          # programs one worker runs at the same time
+MAX_ACTIVE_JOBS_PER_USER=2    # queued + running jobs per user
+```
+
+Run the backend tests from the `backend` folder with `python -m pytest`. They need neither Redis nor Docker.
 
 The backend listens on `http://localhost:8000`, which is the API address configured by the frontend in `frontend/src/api.js`.
 
