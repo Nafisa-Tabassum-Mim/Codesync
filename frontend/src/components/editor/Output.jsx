@@ -1,57 +1,163 @@
 import { useState } from 'react'
 import { toast } from 'react-toastify'
-import { Play } from 'lucide-react'
-import { executeCode } from '../services/api.js'
+import { LoaderCircle, Play, Square, TriangleAlert } from 'lucide-react'
+import { LANGUAGE_LABELS } from './constants.js'
+import { useRunJob } from './useRunJob.js'
+
+const MAX_STDIN_CHARS = 64 * 1024
+
+// Feature 12: the job's status, shown as a badge
+const STATUS = {
+  queued: { label: 'Queued', className: 'bg-yellow-400/15 text-yellow-200' },
+  running: { label: 'Running', className: 'bg-sky-400/15 text-sky-200' },
+  completed: { label: 'Completed', className: 'bg-emerald-400/15 text-emerald-200' },
+  failed: { label: 'Failed', className: 'bg-red-400/15 text-red-200' },
+  cancelled: { label: 'Cancelled', className: 'bg-white/10 text-gray-300' },
+}
+
+// what the output panel shows for a finished job (it is also sent to the room)
+function toResult(job) {
+  if (job.status === 'failed') {
+    return { text: '', isError: true, message: job.error || 'The run failed.' }
+  }
+  if (!job.result) {
+    return { text: '', isError: false, message: 'The run was cancelled.' } // cancelled while queued
+  }
+  const { run, limits } = job.result
+  return {
+    text: run.output,
+    isError: Boolean(run.stderr) || run.verdict !== 'ok',
+    message: run.message, // Feature 11: which limit stopped the program
+    limits: limits?.summary,
+  }
+}
+
+function requestError(error) {
+  if (error.response?.status === 401) return 'Please log in to run code'
+  return error.response?.data?.detail || error.message || 'Unable to run code'
+}
 
 const Output = ({ editorRef, language, result, onResult }) => {
-  const [isLoading, setIsLoading] = useState(false)
+  const [stdin, setStdin] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const { job, isActive, run, cancel } = useRunJob({
+    onFinished: (finished) => onResult(toResult(finished)),
+  })
+
+  const runnable = Boolean(LANGUAGE_LABELS[language])
+  const busy = submitting || isActive
+  const queued = isActive && job.status === 'queued'
 
   const runCode = async () => {
     const sourceCode = editorRef.current?.getValue()
     if (!sourceCode) return
     try {
-      setIsLoading(true)
-      const { run } = await executeCode(language, sourceCode)
-      onResult({ text: run.output, isError: Boolean(run.stderr) })
+      setSubmitting(true)
+      await run(language, sourceCode, stdin)
     } catch (error) {
       console.log(error)
-      const message =
-        error.response?.status === 401
-          ? 'Please log in to run code'
-          : error.response?.data?.detail || error.message || 'Unable to run code'
-      toast.error(message, { toastId: 'run-error' })
+      toast.error(requestError(error), { toastId: 'run-error' })
     } finally {
-      setIsLoading(false)
+      setSubmitting(false)
     }
   }
 
+  const cancelCode = async () => {
+    try {
+      await cancel()
+    } catch (error) {
+      toast.error(requestError(error), { toastId: 'cancel-error' })
+    }
+  }
+
+  const status = job ? STATUS[job.status] : null
+  // our status badge belongs to our own run, not to output someone else shared
+  const showStatus = status && (isActive || !result?.by)
+
   return (
-    <aside className="flex h-[40vh] min-h-0 flex-col gap-3 lg:h-auto">
-      <button
-        type="button"
-        onClick={runCode}
-        disabled={isLoading}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-400 py-3 text-sm font-semibold text-[#1a1208] shadow-lg shadow-orange-500/20 hover:bg-orange-300 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        <Play size={16} fill="currentColor" />
-        {isLoading ? 'Running...' : 'Run Code'}
-      </button>
+    <aside className="flex h-[55vh] min-h-0 flex-col gap-3 lg:h-auto">
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={runCode}
+          disabled={busy || !runnable}
+          title={runnable ? undefined : 'Only Python, JavaScript, TypeScript and Java files can be run'}
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-orange-400 py-3 text-sm font-semibold text-[#1a1208] shadow-lg shadow-orange-500/20 hover:bg-orange-300 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Play size={16} fill="currentColor" />}
+          {queued ? 'Waiting in queue...' : busy ? 'Running...' : 'Run Code'}
+        </button>
+        {isActive && (
+          <button
+            type="button"
+            onClick={cancelCode}
+            disabled={job.cancelRequested}
+            className="flex items-center gap-2 rounded-xl border border-red-400/50 px-4 text-sm font-semibold text-red-200 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Square size={13} fill="currentColor" />
+            {job.cancelRequested ? 'Stopping...' : 'Cancel'}
+          </button>
+        )}
+      </div>
+      {!runnable && (
+        <p className="text-xs text-gray-400">
+          Run is available for Python, JavaScript, TypeScript and Java files.
+        </p>
+      )}
+
+      {/* Feature 12: input for the program */}
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="stdin" className="text-xs font-medium text-gray-300">
+          Input (stdin)
+        </label>
+        <textarea
+          id="stdin"
+          value={stdin}
+          onChange={(e) => setStdin(e.target.value)}
+          maxLength={MAX_STDIN_CHARS}
+          rows={3}
+          disabled={busy}
+          spellCheck={false}
+          placeholder="Text your program reads with input(), Scanner or readline. One value per line."
+          className="resize-y rounded-xl border border-white/10 bg-[#0a0c16] px-3 py-2 font-mono text-sm text-slate-200 outline-none placeholder:text-gray-500 focus:border-orange-400/60 disabled:opacity-60"
+        />
+      </div>
 
       <section
         className={`flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-[#0a0c16] ${
-          result?.isError ? 'border-red-400/60' : 'border-white/10'
+          result?.isError && !isActive ? 'border-red-400/60' : 'border-white/10'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
-          <h2 className="text-sm font-medium text-gray-200">Output</h2>
-          {result?.by && <span className="text-xs text-gray-400">Run by {result.by}</span>}
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-medium text-gray-200">Output</h2>
+            {showStatus && (
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${status.className}`}>
+                {status.label}
+              </span>
+            )}
+          </div>
+          {result?.by && !isActive && <span className="text-xs text-gray-400">Run by {result.by}</span>}
         </div>
+
+        {/* Feature 11: which limit stopped the program, e.g. "Memory limit exceeded: more than 128 MB." */}
+        {result?.message && !isActive && (
+          <div className="flex items-start gap-2 border-b border-amber-400/20 bg-amber-400/10 px-4 py-2.5 text-sm text-amber-100">
+            <TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-300" />
+            <span>{result.message}</span>
+          </div>
+        )}
+
         <div
           className={`min-h-0 flex-1 overflow-auto p-4 font-mono text-sm ${
-            result?.isError ? 'text-[#f48771]' : 'text-slate-200'
+            result?.isError && !isActive ? 'text-[#f48771]' : 'text-slate-200'
           }`}
         >
-          {result ? (
+          {isActive ? (
+            <p className="text-gray-400">
+              {queued ? 'Waiting for a free runner...' : 'Running your program...'}
+            </p>
+          ) : result ? (
             result.text.split('\n').map((line, i) => (
               <p key={i} className="whitespace-pre-wrap">
                 {line}
@@ -61,6 +167,13 @@ const Output = ({ editorRef, language, result, onResult }) => {
             <p className="text-gray-500">Click "Run Code" to see the output here</p>
           )}
         </div>
+
+        {/* Feature 11: the limits that applied to this run */}
+        {result?.limits && !isActive && (
+          <p className="border-t border-white/10 px-4 py-1.5 text-[11px] text-gray-500">
+            Limits: {result.limits}
+          </p>
+        )}
       </section>
     </aside>
   )
