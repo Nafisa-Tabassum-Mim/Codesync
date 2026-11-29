@@ -136,7 +136,9 @@ const CodeEditor = ({
 
   const handleResult = (r) => {
     setResult({ ...r, by: null })
-    sendOutput(r.text, r.isError)
+    // others in the room see a limit message (e.g. memory limit) as the last output line
+    const shared = r.message ? [r.text.trimEnd(), `[${r.message}]`].filter(Boolean).join('\n') : r.text
+    sendOutput(shared, r.isError)
   }
 
   const onMount = (editor, monaco) => {

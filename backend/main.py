@@ -8,6 +8,7 @@ from app import models  # noqa: F401  (registers tables)
 from app.controllers import auth_controller, execution_controller, collab_controller, room_controller
 from app.core.config import settings
 from app.core.database import Base, engine
+from app.core.redis_client import close_redis
 
 from app.controllers import auth_controller, execution_controller, room_controller
 
@@ -17,6 +18,7 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)  # creates `users` table
     yield
+    await close_redis()  # Feature 12: job queue connection
     await engine.dispose()
 
 
