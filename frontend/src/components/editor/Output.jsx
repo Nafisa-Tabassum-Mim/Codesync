@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { toast } from 'react-toastify'
-import { Play } from 'lucide-react'
+import { Play, TriangleAlert } from 'lucide-react'
 import { executeCode } from '../services/api.js'
 
 const Output = ({ editorRef, language, result, onResult }) => {
@@ -11,8 +11,13 @@ const Output = ({ editorRef, language, result, onResult }) => {
     if (!sourceCode) return
     try {
       setIsLoading(true)
-      const { run } = await executeCode(language, sourceCode)
-      onResult({ text: run.output, isError: Boolean(run.stderr) })
+      const { run, limits } = await executeCode(language, sourceCode)
+      onResult({
+        text: run.output,
+        isError: Boolean(run.stderr) || run.verdict !== 'ok',
+        message: run.message, // set when a limit stopped the program (Feature 11)
+        limits: limits?.summary,
+      })
     } catch (error) {
       console.log(error)
       const message =
@@ -46,6 +51,15 @@ const Output = ({ editorRef, language, result, onResult }) => {
           <h2 className="text-sm font-medium text-gray-200">Output</h2>
           {result?.by && <span className="text-xs text-gray-400">Run by {result.by}</span>}
         </div>
+
+        {/* which limit stopped the program, e.g. "Memory limit exceeded: more than 128 MB." */}
+        {result?.message && (
+          <div className="flex items-start gap-2 border-b border-amber-400/20 bg-amber-400/10 px-4 py-2.5 text-sm text-amber-100">
+            <TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-300" />
+            <span>{result.message}</span>
+          </div>
+        )}
+
         <div
           className={`min-h-0 flex-1 overflow-auto p-4 font-mono text-sm ${
             result?.isError ? 'text-[#f48771]' : 'text-slate-200'
@@ -61,6 +75,13 @@ const Output = ({ editorRef, language, result, onResult }) => {
             <p className="text-gray-500">Click "Run Code" to see the output here</p>
           )}
         </div>
+
+        {/* the limits that applied to this run */}
+        {result?.limits && (
+          <p className="border-t border-white/10 px-4 py-1.5 text-[11px] text-gray-500">
+            Limits: {result.limits}
+          </p>
+        )}
       </section>
     </aside>
   )
