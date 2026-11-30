@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast, ToastContainer } from 'react-toastify'
-import { Code2, Settings, Share2 } from 'lucide-react'
+import { Code2, Info, Settings, Share2 } from 'lucide-react'
 import CodeEditor from '../editor/CodeEditor'
 import { THEMES } from '../editor/constants.js'
 import { copyText, inviteUrl, joinRoom } from '../services/roomService'
+import RoomInfoPanel from './RoomInfoPanel'
 
 const AVATAR_COLORS = ['bg-orange-400', 'bg-sky-400', 'bg-amber-300', 'bg-blue-400']
 const DEFAULT_SETTINGS = { theme: 'codesync-dark', fontSize: 14 }
@@ -140,6 +141,7 @@ const Myroom = () => {
   const [room, setRoom] = useState(null)
   const [status, setStatus] = useState('loading') // loading | ready | missing | error
   const [settings, setSettings] = useState(loadSettings)
+  const [showInfo, setShowInfo] = useState(false)
   // connection state reported by the editor's WebSocket
   const [live, setLive] = useState({
     status: 'connecting',
@@ -244,6 +246,14 @@ const Myroom = () => {
           <Avatars users={avatarNames} />
           <button
             type="button"
+            onClick={() => setShowInfo(true)}
+            title="Room info"
+            className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-sm text-gray-300 hover:border-orange-400/50 hover:text-orange-200"
+          >
+            <Info size={15} /> Info
+          </button>
+          <button
+            type="button"
             onClick={handleShare}
             className="flex items-center gap-2 rounded-lg bg-orange-400 px-5 py-2 text-sm font-semibold text-[#1a1208] shadow-lg shadow-orange-500/20 hover:bg-orange-300"
           >
@@ -261,6 +271,18 @@ const Myroom = () => {
         fontSize={settings.fontSize}
         onLive={setLive}
       />
+
+      {showInfo && (
+        <RoomInfoPanel
+          slug={slug}
+          showOpenButton={false}
+          onClose={() => setShowInfo(false)}
+          onDescriptionUpdated={(updated) => {
+            setRoom((prev) => (prev ? { ...prev, description: updated.description } : prev))
+            toast.success('Room description updated')
+          }}
+        />
+      )}
 
       <ToastContainer position="top-right" autoClose={4000} theme="dark" />
     </div>
