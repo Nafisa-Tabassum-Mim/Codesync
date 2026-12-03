@@ -573,7 +573,9 @@ const Dashboard = () => {
 
           {tab === 'my-rooms' && (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              {/* My Rooms has no right panel, so the join box lives here */}
+              <JoinRoomBox onJoined={handleJoinedInvite} />
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-bold">My Rooms</h1>
                 <CreateButton onClick={() => setShowCreate(true)} />
               </div>
@@ -592,7 +594,9 @@ const Dashboard = () => {
 
           {tab === 'shared' && (
             <>
-              <h1 className="text-2xl font-bold">Shared with me</h1>
+              {/* joining through an invite link is how rooms end up here */}
+              <JoinRoomBox onJoined={handleJoinedInvite} />
+              <h1 className="mt-6 text-2xl font-bold">Shared with me</h1>
               <p className="mt-1 text-sm text-gray-400">
                 Rooms you joined through someone's invite link.
               </p>
@@ -625,14 +629,9 @@ const Dashboard = () => {
           )}
         </main>
 
-        {/* right column */}
+        {/* right column: only on the Dashboard tab; the other tabs use the full width */}
+        {tab === 'dashboard' && (
         <aside className="flex flex-col gap-4 lg:w-80 lg:shrink-0">
-          <JoinRoomBox onJoined={handleJoinedInvite} />
-          <RecentlyJoinedRooms
-            sharedRooms={sharedRooms}
-            onShowInfo={(room) => setInfoSlug(room.slug)}
-          />
-
           <section className="rounded-xl border border-white/10 bg-gradient-to-br from-blue-600/20 via-white/[0.03] to-transparent p-5">
             <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-orange-400/15 text-orange-300">
               <Share2 size={22} />
@@ -652,26 +651,12 @@ const Dashboard = () => {
             </button>
           </section>
 
-          <section className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-semibold">Recent Activity</h2>
-              <button
-                type="button"
-                onClick={() => setTab('activity')}
-                className="text-sm text-orange-300 hover:underline"
-              >
-                View all →
-              </button>
-            </div>
-            <ul className="space-y-2">
-              {activity.length === 0 ? (
-                <li className="py-4 text-center text-sm text-gray-400">No activity yet.</li>
-              ) : (
-                activity.slice(0, 3).map((item) => <ActivityItem key={item.id} item={item} />)
-              )}
-            </ul>
-          </section>
+          <RecentlyJoinedRooms
+            sharedRooms={sharedRooms}
+            onShowInfo={(room) => setInfoSlug(room.slug)}
+          />
         </aside>
+        )}
       </div>
 
       {showCreate && (
