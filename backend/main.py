@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -7,7 +8,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app import models  # noqa: F401  (registers tables)
 from app.controllers import auth_controller, execution_controller, collab_controller, room_controller
 from app.core.config import settings
-from app.core.database import Base, engine
+from app.core.database import Base, SessionLocal, engine
 from app.core.redis_client import close_redis
 
 from app.controllers import auth_controller, execution_controller, room_controller
@@ -17,9 +18,24 @@ from app.controllers import auth_controller, execution_controller, room_controll
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)  # creates `users` table
-    yield
-    await close_redis()  # Feature 12: job queue connection
-    await engine.dispose()
+    from app.services.room_lifecycle import initialize_room_activity
+    async with SessionLocal() as db:
+        await initialize_room_activity(db)
+    from app.services.room_auto_expiration import expiration_enabled, expiration_worker
+    expiration_stop = asyncio.Event()
+    expiration_task = None
+    if expiration_enabled():
+        expiration_task = asyncio.create_task(expiration_worker(expiration_stop))
+    try:
+        yield
+    finally:
+        if expiration_task is not None:
+            expiration_stop.set()
+            await expiration_task
+        from app.services.collab_service import hub
+        await hub.shutdown()
+        await close_redis()  # Feature 12: job queue connection
+        await engine.dispose()
 
 
 app = FastAPI(title="CodeSync API", lifespan=lifespan)

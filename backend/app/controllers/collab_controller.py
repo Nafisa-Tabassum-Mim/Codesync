@@ -8,6 +8,7 @@ from app.core.database import SessionLocal
 from app.services import auth_service, collab_service
 from app.services.collab_service import Client, hub
 from app.services.room_doc import EMPTY_UPDATE, InvalidUpdate
+from app.services.room_lifecycle import touch_room_activity
 
 router = APIRouter(tags=["collaboration"])
 
@@ -45,13 +46,15 @@ async def room_socket(websocket: WebSocket, slug: str):
             await websocket.close(code=UNAUTHENTICATED)
             return
         try:
-            await collab_service.authorize(db, user, slug)
+            room = await collab_service.authorize(db, user, slug)
         except collab_service.RoomNotFound:
             await websocket.close(code=NOT_FOUND)
             return
         except collab_service.RoomForbidden:
             await websocket.close(code=FORBIDDEN)
             return
+        await touch_room_activity(db, room.id)
+        await db.commit()
         client = Client(ws=websocket, user_id=user.id, name=user.name)
         conn = uuid.uuid4().hex  # unique id for this connection (one per tab)
         me = {
@@ -60,6 +63,7 @@ async def room_socket(websocket: WebSocket, slug: str):
             "color": color_for(user.id),
             "conn": conn,
         }
+    await hub.ensure_loaded(slug, room.id)
     try:
         state = hub.join(slug, client)
     except collab_service.RoomFull:
@@ -91,6 +95,7 @@ async def room_socket(websocket: WebSocket, slug: str):
                 except InvalidUpdate:
                     continue
                 if news != EMPTY_UPDATE:  # duplicates are not re-broadcast
+                    hub.mark_dirty(slug)
                     await hub.broadcast_bytes(slug, news, exclude=client)
                 continue
 
@@ -151,9 +156,12 @@ async def room_socket(websocket: WebSocket, slug: str):
                     else doc.set_language(language, snippet)
                 )
                 if news != EMPTY_UPDATE:
+                    hub.mark_dirty(slug)
                     await hub.broadcast_bytes(slug, news)  # everyone, sender included
     finally:
         hub.leave(slug, client)
+        if not hub._rooms[slug].clients:
+            await hub.flush_room(slug)
         # tell the others to remove this connection's cursor right away
         await hub.broadcast(slug, {"type": "left", "conn": conn})
         await hub.broadcast_presence(slug)
