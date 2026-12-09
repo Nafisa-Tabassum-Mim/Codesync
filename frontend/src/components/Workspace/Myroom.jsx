@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast, ToastContainer } from 'react-toastify'
-import { Code2, Settings, Share2 } from 'lucide-react'
+import { Code2, Settings, Share2, History } from 'lucide-react'
 import CodeEditor from '../editor/CodeEditor'
+import VersionHistory from '../editor/VersionHistory'
 import { THEMES } from '../editor/constants.js'
 import { copyText, inviteUrl, joinRoom } from '../services/roomService'
 
@@ -138,6 +139,7 @@ const Screen = ({ children }) => (
 const Myroom = () => {
   const { slug } = useParams()
   const [room, setRoom] = useState(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [status, setStatus] = useState('loading') // loading | ready | missing | error
   const [settings, setSettings] = useState(loadSettings)
   // connection state reported by the editor's WebSocket
@@ -244,6 +246,13 @@ const Myroom = () => {
           <Avatars users={avatarNames} />
           <button
             type="button"
+            onClick={() => setHistoryOpen(true)}
+            className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-gray-200 hover:border-orange-400/50 hover:text-orange-200"
+          >
+            <History size={16} /> History
+          </button>
+          <button
+            type="button"
             onClick={handleShare}
             className="flex items-center gap-2 rounded-lg bg-orange-400 px-5 py-2 text-sm font-semibold text-[#1a1208] shadow-lg shadow-orange-500/20 hover:bg-orange-300"
           >
@@ -262,6 +271,13 @@ const Myroom = () => {
         onLive={setLive}
       />
 
+      {historyOpen && (
+        <VersionHistory
+          roomId={room.id}
+          isOwner={room.is_owner}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
       <ToastContainer position="top-right" autoClose={4000} theme="dark" />
     </div>
   )

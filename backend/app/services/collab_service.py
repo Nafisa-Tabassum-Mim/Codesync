@@ -1,5 +1,6 @@
 import asyncio
 import json
+import uuid
 import logging
 from dataclasses import dataclass, field
 
@@ -63,6 +64,8 @@ class Client:
 class RoomState:
     doc: RoomDoc = field(default_factory=RoomDoc)
     clients: list[Client] = field(default_factory=list)
+    generation: str = field(default_factory=lambda: uuid.uuid4().hex)
+    restoring: bool = False
     room_id: int | None = None
     dirty: bool = False
     revision: int = 0

@@ -6,9 +6,11 @@ from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.room import CreateRoomRequest, RoomResponse
 from app.services import room_service
+from app.controllers import room_version_controller
 
 # every route needs a logged-in user (401 otherwise)
 router = APIRouter(prefix="/api/rooms", tags=["rooms"])
+router.include_router(room_version_controller.router)
 
 
 @router.get("", response_model=list[RoomResponse])

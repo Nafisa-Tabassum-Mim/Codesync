@@ -2,3 +2,4 @@ from app.models.user import User  # noqa: F401
 from app.models.room import Room, RoomMember  # noqa: F401
 from app.models.room_snapshot import RoomSnapshot
 from app.models.room_activity import RoomActivity
+from app.models.room_version import RoomVersion

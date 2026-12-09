@@ -73,7 +73,7 @@ async def room_socket(websocket: WebSocket, slug: str):
     doc = state.doc
     try:
         # "you" tells this client its own name and color for its live cursor
-        await websocket.send_json({"type": "init", "you": me})
+        await websocket.send_json({"type": "init", "you": me, "generation": state.generation})
         # 1) everything the room has so far, 2) then tell the client it is caught up
         await websocket.send_bytes(doc.full_state())
         await websocket.send_json({"type": "synced"})
@@ -82,6 +82,9 @@ async def room_socket(websocket: WebSocket, slug: str):
         while True:
             message = await websocket.receive()
             if message["type"] == "websocket.disconnect":
+                break
+            if state.restoring or hub._rooms.get(slug) is not state:
+                await websocket.close(code=4001)
                 break
 
             # ---- binary frame: a Yjs update (typing, or full state on reconnect)
