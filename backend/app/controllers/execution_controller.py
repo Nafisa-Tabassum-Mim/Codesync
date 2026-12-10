@@ -6,6 +6,10 @@
 
 Every route needs a logged-in user (get_current_user returns 401 otherwise),
 and users only ever see their own jobs.
+
+Feature 13a: a user may press Run 10 times a minute; hitting that limit 3 times
+in 5 minutes pauses Run for 2 minutes (429 with retryAfter, see run_rate_limit).
+Requests that are too big are refused by RunRequestSizeLimit before being read.
 """
 from typing import Annotated
 
@@ -17,7 +21,7 @@ from app.core.redis_client import get_queue, get_redis
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.execution import ExecuteRequest, JobResponse
-from app.services import execution_service, job_service
+from app.services import execution_service, job_service, run_rate_limit
 
 router = APIRouter(prefix="/api/jobs", tags=["execution"])
 
@@ -28,6 +32,8 @@ QUEUE_DOWN = "The code runner queue is not available right now. Please try again
 @router.post("", response_model=JobResponse, status_code=202)
 async def submit_run(req: ExecuteRequest, user: User = Depends(get_current_user)):
     try:
+        # Feature 13a: count this Run first, so even bad requests are rate limited
+        await run_rate_limit.check_and_count(get_redis(), user.id)
         job = await job_service.submit_job(
             get_redis(),
             get_queue(),
@@ -40,8 +46,18 @@ async def submit_run(req: ExecuteRequest, user: User = Depends(get_current_user)
     except execution_service.UnsupportedLanguage:
         supported = ", ".join(execution_service.RUNNERS)
         raise HTTPException(400, f"Unsupported language: {req.language!r}. Supported: {supported}")
+    except run_rate_limit.RunLimited as e:
+        raise HTTPException(
+            429,
+            {
+                "message": e.message,
+                "retryAfter": e.retry_after,
+                "reason": "cooldown" if e.cooldown else "rate",
+            },
+            headers={"Retry-After": str(e.retry_after)},
+        )
     except execution_service.CodeTooLarge:
-        raise HTTPException(400, "Source code too large")
+        raise HTTPException(400, execution_service.CODE_TOO_LARGE_MESSAGE)
     except execution_service.InputTooLarge:
         raise HTTPException(400, f"Input is too large ({execution_service.MAX_STDIN_BYTES // 1024} KB maximum)")
     except job_service.QuotaExceeded as e:

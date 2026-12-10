@@ -43,6 +43,10 @@ log = logging.getLogger(__name__)
 DOCKER = "docker"  # the Docker command; tests change it
 MAX_CODE = 50_000
 MAX_STDIN_BYTES = 64 * 1024
+CODE_TOO_LARGE_MESSAGE = f"Code too large ({MAX_CODE:,} characters maximum)"
+# Feature 13a: a Run request bigger than this is refused before it is even read.
+# JSON can need up to 6 bytes for one character (an escape like \u0000).
+MAX_RUN_REQUEST_BYTES = 6 * (MAX_CODE + MAX_STDIN_BYTES) + 4 * 1024
 KILL_GRACE_S = 5  # how long to keep trying `docker kill` before giving up
 SANDBOX_LABEL = "codesync.sandbox=1"
 

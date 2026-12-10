@@ -1,7 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'react-toastify'
-import { LoaderCircle, Play, Square, TriangleAlert } from 'lucide-react'
+import { Hourglass, LoaderCircle, Play, Square, TriangleAlert } from 'lucide-react'
 import { LANGUAGE_LABELS } from './constants.js'
+import {
+  MAX_CODE_CHARS,
+  codeTooLargeMessage,
+  countChars,
+  errorText,
+  formatWait,
+  readRunLimit,
+  secondsLeft,
+} from './runLimits.js'
 import { useRunJob } from './useRunJob.js'
 
 const MAX_STDIN_CHARS = 64 * 1024
@@ -32,31 +41,54 @@ function toResult(job) {
   }
 }
 
-function requestError(error) {
-  if (error.response?.status === 401) return 'Please log in to run code'
-  return error.response?.data?.detail || error.message || 'Unable to run code'
-}
-
-const Output = ({ editorRef, language, result, onResult, isOffline = false }) => {
+const Output = ({ editorRef, language, result, onResult, isOffline = false, codeChars = 0 }) => {
   const [stdin, setStdin] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  // Feature 13a: set when the server refused a run for being too frequent
+  const [runLimit, setRunLimit] = useState(null)
+  const [now, setNow] = useState(() => Date.now())
   const { job, isActive, run, cancel } = useRunJob({
     onFinished: (finished) => onResult(toResult(finished)),
   })
 
+  // tick once a second while Run is paused, so the button counts down
+  useEffect(() => {
+    if (!runLimit) return
+    const timer = setInterval(() => {
+      const time = Date.now()
+      setNow(time)
+      if (time >= runLimit.until) setRunLimit(null)
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [runLimit])
+
   const runnable = Boolean(LANGUAGE_LABELS[language])
   const busy = submitting || isActive
   const queued = isActive && job.status === 'queued'
+  const wait = secondsLeft(runLimit, now)
+  const tooLarge = codeChars > MAX_CODE_CHARS // Feature 13a
 
   const runCode = async () => {
     const sourceCode = editorRef.current?.getValue()
-    if (!sourceCode) return
+    if (!sourceCode || wait > 0) return
+    // Feature 13a: the server would refuse it anyway, so say so straight away
+    const chars = countChars(sourceCode)
+    if (chars > MAX_CODE_CHARS) {
+      toast.error(codeTooLargeMessage(chars), { toastId: 'run-error' })
+      return
+    }
     try {
       setSubmitting(true)
       await run(language, sourceCode, stdin)
     } catch (error) {
       console.log(error)
-      toast.error(requestError(error), { toastId: 'run-error' })
+      const limit = readRunLimit(error)
+      if (limit) {
+        setNow(Date.now())
+        setRunLimit(limit)
+      } else {
+        toast.error(errorText(error), { toastId: 'run-error' })
+      }
     } finally {
       setSubmitting(false)
     }
@@ -66,7 +98,7 @@ const Output = ({ editorRef, language, result, onResult, isOffline = false }) =>
     try {
       await cancel()
     } catch (error) {
-      toast.error(requestError(error), { toastId: 'cancel-error' })
+      toast.error(errorText(error), { toastId: 'cancel-error' })
     }
   }
 
@@ -80,18 +112,36 @@ const Output = ({ editorRef, language, result, onResult, isOffline = false }) =>
         <button
           type="button"
           onClick={runCode}
-          disabled={busy || !runnable || isOffline}
+          disabled={busy || !runnable || isOffline || wait > 0 || tooLarge}
           title={
             isOffline
               ? 'Running code needs a connection'
-              : runnable
-                ? undefined
-                : 'Only Python, JavaScript, TypeScript and Java files can be run'
+              : tooLarge
+                ? codeTooLargeMessage(codeChars)
+                : wait > 0
+                  ? runLimit.message
+                  : runnable
+                    ? undefined
+                    : 'Only Python, JavaScript, TypeScript and Java files can be run'
           }
           className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-orange-400 py-3 text-sm font-semibold text-[#1a1208] shadow-lg shadow-orange-500/20 hover:bg-orange-300 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Play size={16} fill="currentColor" />}
-          {queued ? 'Waiting in queue...' : busy ? 'Running...' : 'Run Code'}
+          {busy ? (
+            <LoaderCircle size={16} className="animate-spin" />
+          ) : wait > 0 ? (
+            <Hourglass size={16} />
+          ) : (
+            <Play size={16} fill="currentColor" />
+          )}
+          {queued
+            ? 'Waiting in queue...'
+            : busy
+              ? 'Running...'
+              : wait > 0
+                ? runLimit.cooldown
+                  ? `Run paused · ${formatWait(wait)}`
+                  : `Try again in ${formatWait(wait)}`
+                : 'Run Code'}
         </button>
         {isActive && (
           <button
@@ -105,6 +155,24 @@ const Output = ({ editorRef, language, result, onResult, isOffline = false }) =>
           </button>
         )}
       </div>
+      {tooLarge && !isOffline && (
+        // Feature 13a: the server would refuse it, so Run is off until the code is smaller
+        <p className="flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+          <TriangleAlert size={14} className="mt-0.5 shrink-0 text-red-300" />
+          <span>{codeTooLargeMessage(codeChars)}. Make it smaller to run it.</span>
+        </p>
+      )}
+      {wait > 0 && !isOffline && !tooLarge && (
+        // Feature 13a: why Run is not available right now
+        <p className="flex items-start gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+          <Hourglass size={14} className="mt-0.5 shrink-0 text-amber-300" />
+          <span>
+            {runLimit.cooldown
+              ? 'Run is paused for 2 minutes because the run limit was reached 3 times in 5 minutes.'
+              : 'Too many runs. You can run code 10 times a minute.'}
+          </span>
+        </p>
+      )}
       {isOffline ? (
         // Feature 9: editing works offline, running code does not
         <p className="text-xs text-gray-400">

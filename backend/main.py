@@ -8,6 +8,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app import models  # noqa: F401  (registers tables)
 from app.controllers import auth_controller, execution_controller, collab_controller, invite_join_controller, room_controller, room_notes_controller
 from app.core.config import settings
+from app.core.request_size import RunRequestSizeLimit
 from app.core.database import Base, SessionLocal, engine
 from app.core.redis_client import close_redis
 
@@ -39,6 +40,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="CodeSync API", lifespan=lifespan)
+
+# Feature 13a: refuse oversized Run requests before reading them (innermost layer)
+app.add_middleware(RunRequestSizeLimit)
 
 # session first, CORS last, so CORS is the outermost layer
 app.add_middleware(
