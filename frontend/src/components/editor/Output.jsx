@@ -37,7 +37,7 @@ function requestError(error) {
   return error.response?.data?.detail || error.message || 'Unable to run code'
 }
 
-const Output = ({ editorRef, language, result, onResult }) => {
+const Output = ({ editorRef, language, result, onResult, isOffline = false }) => {
   const [stdin, setStdin] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const { job, isActive, run, cancel } = useRunJob({
@@ -80,8 +80,14 @@ const Output = ({ editorRef, language, result, onResult }) => {
         <button
           type="button"
           onClick={runCode}
-          disabled={busy || !runnable}
-          title={runnable ? undefined : 'Only Python, JavaScript, TypeScript and Java files can be run'}
+          disabled={busy || !runnable || isOffline}
+          title={
+            isOffline
+              ? 'Running code needs a connection'
+              : runnable
+                ? undefined
+                : 'Only Python, JavaScript, TypeScript and Java files can be run'
+          }
           className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-orange-400 py-3 text-sm font-semibold text-[#1a1208] shadow-lg shadow-orange-500/20 hover:bg-orange-300 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Play size={16} fill="currentColor" />}
@@ -99,10 +105,18 @@ const Output = ({ editorRef, language, result, onResult }) => {
           </button>
         )}
       </div>
-      {!runnable && (
+      {isOffline ? (
+        // Feature 9: editing works offline, running code does not
         <p className="text-xs text-gray-400">
-          Run is available for Python, JavaScript, TypeScript and Java files.
+          You are offline. Your edits are saved on this device and will sync when you are
+          back online. Running code needs a connection.
         </p>
+      ) : (
+        !runnable && (
+          <p className="text-xs text-gray-400">
+            Run is available for Python, JavaScript, TypeScript and Java files.
+          </p>
+        )
       )}
 
       {/* Feature 12: input for the program */}

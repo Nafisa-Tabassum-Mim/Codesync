@@ -5,11 +5,31 @@ import {
   encodeAwarenessUpdate,
   removeAwarenessStates,
 } from 'y-protocols/awareness'
+import { IndexeddbPersistence } from 'y-indexeddb'
 import * as Y from 'yjs'
+import { FILE_NAMES } from './constants.js'
+import {
+  deleteRecoveredEdits,
+  downloadRecoveredZip,
+  getKnownGeneration,
+  hasUnsyncedEdits,
+  saveRecoveredEdits,
+  setKnownGeneration,
+  setUnsyncedEdits,
+} from './recoveredEdits.js'
 
 const RETRY_MS = 2000
+const LOCAL_LOAD_TIMEOUT_MS = 1500 // browser storage blocked: carry on online-only
 const DENIED_CODES = [4401, 4403, 4404, 4409]
 const REMOTE = 'remote' // origin tag: "this change came from the server"
+
+// Connection status (Feature 9):
+//   connecting    first connection to the room
+//   online        connected, catching up with the server
+//   live          connected and caught up ("Synced")
+//   reconnecting  the connection dropped; trying again every 2 seconds
+//   offline       the browser has no internet; edits are kept on this device
+//   denied        no access to this room
 
 const toBase64 = (bytes) => {
   let s = ''
@@ -54,15 +74,31 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       if (origin === REMOTE) return
       const ws = socketRef.current
       if (ws && ws.readyState === WebSocket.OPEN) ws.send(update)
+      // typed while not connected: only this browser has it for now
+      // (not the saved copy that y-indexeddb loads back on page load)
+      else if (!(origin instanceof IndexeddbPersistence)) setUnsyncedEdits(slug, true)
     }
     ydoc.on('update', onUpdate)
     return () => ydoc.off('update', onUpdate)
-  }, [ydoc])
+  }, [ydoc, slug])
 
   useEffect(() => {
     if (!slug) return
     let closed = false
+    let denied = false
+    let wasLive = false // tells a first connection apart from a reconnection
+    let started = false // true once the saved copy is loaded and we first connect
     let retryTimer = null
+
+    // ---- offline editing (Feature 9): keep the room's document in this browser
+    // (IndexedDB), so edits survive a refresh and going offline, and are sent to
+    // the server when the connection comes back.
+    let persistence = null
+    try {
+      persistence = new IndexeddbPersistence(`codesync-room-${slug}`, ydoc)
+    } catch {
+      persistence = null // no browser storage (e.g. blocked): work online only
+    }
 
     // ---- live cursors: Yjs awareness, relayed through the same socket
     const awareness = new Awareness(ydoc)
@@ -99,13 +135,19 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     awareness.on('change', refreshStyles)
 
     const connect = () => {
-      setStatus('connecting')
+      if (closed || denied) return
+      if (!navigator.onLine) {
+        setStatus('offline') // the 'online' event below reconnects
+        return
+      }
+      setStatus(wasLive ? 'reconnecting' : 'connecting')
       const proto = location.protocol === 'https:' ? 'wss' : 'ws'
       const ws = new WebSocket(`${proto}://${location.host}/api/ws/rooms/${slug}`)
       ws.binaryType = 'arraybuffer'
       socketRef.current = ws
 
-
+      // our copy is sent after 'init', once we know it may be merged (see below)
+      ws.onopen = () => setStatus('online')
 
       ws.onmessage = (event) => {
         if (typeof event.data !== 'string') {
@@ -120,25 +162,26 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
         }
 
         if (msg.type === 'init') {
-          const key = `codesync-room-generation-${slug}`
-          try {
-            const previous = sessionStorage.getItem(key)
-            if (previous && msg.generation && previous !== msg.generation) {
-              sessionStorage.setItem(key, msg.generation)
-              window.location.reload()
-              return
-            }
-            if (msg.generation) sessionStorage.setItem(key, msg.generation)
-          } catch {
-            // sessionStorage unavailable: skip the generation check
+          // The generation changes only when a version is restored. Another one
+          // than ours means the room was restored while we were away: our copy
+          // is older than the restore and must not be merged back into it.
+          const known = getKnownGeneration(slug)
+          if (known && msg.generation && known !== msg.generation) {
+            dropLocalCopy(msg.generation, hasUnsyncedEdits(slug))
+            return
           }
+          if (msg.generation) setKnownGeneration(slug, msg.generation)
+          // push everything we have (covers edits made while offline or before a
+          // server restart); Yjs merges it with what others typed meanwhile
           ws.send(Y.encodeStateAsUpdate(ydoc))
           // the server tells us our own name and color for our cursor label
           if (msg.you) {
             awareness.setLocalState({ ...(awareness.getLocalState() ?? {}), user: msg.you })
           }
         } else if (msg.type === 'synced') {
+          wasLive = true
           setStatus('live')
+          setUnsyncedEdits(slug, false) // our copy went out right after 'init'
           // brand-new room: ask the server to seed the starter code (it ignores duplicates)
           const s = seedRef.current
           if (s && !ydoc.getMap('meta').get('language')) {
@@ -162,10 +205,8 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
           })
           if (gone.length) removeAwarenessStates(awareness, gone, REMOTE)
         } else if (msg.type === 'version_restored') {
-          if (msg.generation) {
-            try { sessionStorage.setItem(`codesync-room-generation-${slug}`, msg.generation) } catch { /* sessionStorage unavailable */ }
-          }
-          window.location.reload()
+          // we were online, so the server already has everything we typed
+          dropLocalCopy(msg.generation ?? null, false)
           return
         } else if (msg.type === 'output') {
           onOutputRef.current?.(msg)
@@ -176,22 +217,90 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
         if (socketRef.current === ws) socketRef.current = null
         if (closed) return
         if (e.code === 4001) {
-          window.location.reload()
+          // the room was restored (its 'version_restored' message may have been missed)
+          dropLocalCopy(null, false)
           return
         }
         if (DENIED_CODES.includes(e.code)) {
+          denied = true
           setStatus('denied')
+          persistence?.clearData() // no access any more: do not keep a copy here
+          persistence = null
+          setUnsyncedEdits(slug, false)
+          deleteRecoveredEdits(slug)
           return
         }
-        setStatus('connecting')
+        if (!navigator.onLine) {
+          setStatus('offline') // wait for the 'online' event instead of retrying
+          return
+        }
+        setStatus(wasLive ? 'reconnecting' : 'connecting')
         retryTimer = setTimeout(connect, RETRY_MS)
       }
     }
 
-    connect()
+    // ---- the room was restored: forget our copy and load the restored one.
+    // Edits the server never got are kept as "recovered edits" for the user.
+    let leaving = false
+    const dropLocalCopy = async (generation, keepAsRecovered) => {
+      if (leaving) return
+      leaving = true
+      closed = true // no more reconnects or sends from this copy
+      clearTimeout(retryTimer)
+      socketRef.current?.close()
+      if (keepAsRecovered && !saveRecoveredEdits(slug, ydoc)) {
+        // this browser cannot store them: hand them over as a download instead
+        const language = ydoc.getMap('meta').get('language')
+        try {
+          downloadRecoveredZip(ydoc, FILE_NAMES[language] ?? 'main.txt', slug)
+        } catch {
+          // nothing more we can do
+        }
+      }
+      setKnownGeneration(slug, generation)
+      setUnsyncedEdits(slug, false)
+      try {
+        await persistence?.clearData()
+      } catch {
+        // nothing was stored
+      }
+      persistence = null
+      window.location.reload()
+    }
+
+    // ---- going offline and back online
+    const goOffline = () => {
+      clearTimeout(retryTimer)
+      setStatus('offline')
+      // an open WebSocket is not always cut when the network goes (e.g. DevTools
+      // "Offline"), so close it: from now on edits are only saved on this device
+      socketRef.current?.close()
+    }
+    const goOnline = () => {
+      clearTimeout(retryTimer)
+      if (started && !socketRef.current) connect()
+    }
+    window.addEventListener('offline', goOffline)
+    window.addEventListener('online', goOnline)
+
+    // connect once the saved copy is loaded, so the server gets our offline edits
+    // first (and does not seed starter code into a room we already have locally)
+    const start = () => {
+      if (started) return
+      started = true
+      connect()
+    }
+    const startTimer = setTimeout(start, LOCAL_LOAD_TIMEOUT_MS)
+    if (persistence) persistence.whenSynced.then(start)
+    else start()
+
     return () => {
       closed = true
+      clearTimeout(startTimer)
       clearTimeout(retryTimer)
+      window.removeEventListener('offline', goOffline)
+      window.removeEventListener('online', goOnline)
+      persistence?.destroy()
       awareness.destroy() // announces that our cursor is gone, while the socket is still open
       awareness.off('change', refreshStyles)
       styleEl.remove()

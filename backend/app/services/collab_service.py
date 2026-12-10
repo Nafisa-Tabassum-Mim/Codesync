@@ -12,6 +12,7 @@ from app.core.database import SessionLocal
 from app.models.room import Room, RoomMember
 from app.models.user import User
 from app.services.room_doc import RoomDoc
+from app.services.room_generation import get_generation
 from app.services.room_persistence import load_snapshot, save_snapshot
 from app.services.room_lifecycle import touch_room_activity
 
@@ -85,10 +86,14 @@ class CollabHub:
                 return state
             async with SessionLocal() as db:
                 saved = await load_snapshot(db, room_id)
+                # Feature 9: the stored generation, so a restart keeps it and
+                # browsers merge their offline edits instead of dropping them
+                generation = await get_generation(db, room_id)
+                await db.commit()
             doc = RoomDoc()
             if saved:
                 doc.apply(saved)
-            state = RoomState(doc=doc, room_id=room_id)
+            state = RoomState(doc=doc, room_id=room_id, generation=generation)
             self._rooms[slug] = state
             return state
 

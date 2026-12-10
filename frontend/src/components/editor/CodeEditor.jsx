@@ -9,6 +9,7 @@ import LanguageSelector from './LanguageSelector.jsx'
 import FileExplorer from './FileExplorer.jsx'
 import { getFileLanguage, getWorkspaceFile, getWorkspaceFileText, getWorkspaceFiles } from './workspaceFiles.js'
 import Output from './Output.jsx'
+import RecoveredEdits from './RecoveredEdits.jsx'
 import { useRoomSocket } from './useRoomSocket.js'
 
 // custom dark theme: navy background, light-orange and blue syntax colors
@@ -239,6 +240,9 @@ const CodeEditor = ({
           </div>
         </div>
 
+        {/* Feature 9: offline edits kept because the room was restored meanwhile */}
+        <RecoveredEdits slug={roomSlug} ydoc={ydoc} mainFileName={mainFileName} isLive={status === 'live'} />
+
         <div className="min-h-0 flex-1">
           <Editor
             key={activeFileId ?? 'main'}
@@ -270,6 +274,7 @@ const CodeEditor = ({
         language={editorLanguage}
         result={result}
         onResult={handleResult}
+        isOffline={status === 'offline'}
       />
     </div>
   )

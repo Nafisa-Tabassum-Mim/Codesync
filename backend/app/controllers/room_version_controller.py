@@ -11,6 +11,7 @@ from app.models.room import Room, RoomMember
 from app.models.room_snapshot import RoomSnapshot
 from app.models.user import User
 from app.services.room_doc import InvalidUpdate, RoomDoc
+from app.services.room_generation import start_new_generation
 from app.services.room_versions import get_room_version, list_room_versions, save_room_version
 
 router = APIRouter(tags=["versions"])
@@ -157,7 +158,9 @@ async def restore_version(
                 # Existing clients reconnect with a fresh document generation.
                 new_doc = RoomDoc()
                 new_doc.apply(restored_state)
-                hub._rooms[room.slug] = RoomState(doc=new_doc, room_id=room_id)
+                hub._rooms[room.slug] = RoomState(
+                    doc=new_doc, room_id=room_id, generation=result["generation"]
+                )
                 # Any pending autosave of the previous document must not overwrite the restore.
                 live_room.dirty = False
         except Exception:
@@ -197,9 +200,13 @@ async def _commit_restored_version(db, room_id, version_id, restored_state, prev
         db.add(RoomSnapshot(room_id=room_id, state=restored_state))
     else:
         snapshot.state = restored_state
+    # Feature 9: saved with the snapshot, so browsers that were offline during the
+    # restore see a new generation and do not merge their old copy back in
+    generation = await start_new_generation(db, room_id)
     await db.commit()
     return {
         "restored": True,
         "version_id": version_id,
         "backup_version_id": backup.id if backup is not None else None,
+        "generation": generation,
     }
