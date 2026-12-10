@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast, ToastContainer } from 'react-toastify'
-import { Code2, Info, Settings, Share2 } from 'lucide-react'
+import { Code2, History, Info, Settings, Share2 } from 'lucide-react'
 import CodeEditor from '../editor/CodeEditor'
+import VersionHistory from '../editor/VersionHistory'
 import { THEMES } from '../editor/constants.js'
 import { copyText, inviteUrl, joinRoom } from '../services/roomService'
 import RoomInfoPanel from './RoomInfoPanel'
@@ -139,6 +140,7 @@ const Screen = ({ children }) => (
 const Myroom = () => {
   const { slug } = useParams()
   const [room, setRoom] = useState(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [status, setStatus] = useState('loading') // loading | ready | missing | error
   const [settings, setSettings] = useState(loadSettings)
   const [showInfo, setShowInfo] = useState(false)
@@ -246,6 +248,13 @@ const Myroom = () => {
           <Avatars users={avatarNames} />
           <button
             type="button"
+            onClick={() => setHistoryOpen(true)}
+            className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-gray-200 hover:border-orange-400/50 hover:text-orange-200"
+          >
+            <History size={16} /> History
+          </button>
+          <button
+            type="button"
             onClick={() => setShowInfo(true)}
             title="Room info"
             className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-sm text-gray-300 hover:border-orange-400/50 hover:text-orange-200"
@@ -272,6 +281,13 @@ const Myroom = () => {
         onLive={setLive}
       />
 
+      {historyOpen && (
+        <VersionHistory
+          roomId={room.id}
+          isOwner={room.is_owner}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
       {showInfo && (
         <RoomInfoPanel
           slug={slug}

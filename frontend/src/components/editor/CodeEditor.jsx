@@ -227,6 +227,8 @@ const CodeEditor = ({
         selectedFileId={activeFileId}
         mainFileName={mainFileName}
         onSelectFile={handleSelectFile}
+        canExport={status === 'live'}
+        roomSlug={roomSlug}
       />
       <section className="flex h-[65vh] min-h-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0a0c16] lg:h-auto">
         {/* tab bar */}

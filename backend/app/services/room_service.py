@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.room import Room, RoomMember
+from app.services.room_lifecycle import touch_room_activity
 from app.models.user import User
 from app.schemas.room import CreateRoomRequest
 from app.services import room_notes_service
@@ -62,8 +63,12 @@ async def create_room(db: AsyncSession, user: User, data: CreateRoomRequest) -> 
     db.add(room)
     await db.commit()
     await db.refresh(room)
+    await touch_room_activity(db, room.id)
+    await db.commit()
+
     if data.description:
         await room_notes_service.save_room_description(db, room.id, data.description)
+
     return _room_dict(
         room,
         owner_name=user.name,
@@ -173,4 +178,6 @@ async def join_room(db: AsyncSession, user: User, slug: str) -> dict:
         .limit(20)
     )
     info["members"] = [owner_name, *names.all()]
+    await touch_room_activity(db, room.id)
+    await db.commit()
     return info

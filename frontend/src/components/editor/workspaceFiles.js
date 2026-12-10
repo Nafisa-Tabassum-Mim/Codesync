@@ -68,7 +68,7 @@ export function getWorkspaceFileText(ydoc, fileId) {
 
 export function listWorkspaceFiles(ydoc) {
   return Array.from(getWorkspaceFiles(ydoc).entries())
-    .map(([id, file]) => ({ id, name: file.get('name') }))
+    .map(([id, file]) => ({ id, name: file.get('name'), folderId: file.get('folderId') ?? null }))
     .filter((file) => typeof file.name === 'string')
     .sort((a, b) => a.name.localeCompare(b.name))
 }
@@ -84,15 +84,28 @@ function validateFileName(fileName) {
   return name
 }
 
-function ensureUniqueName(files, name, excludeId = null) {
-  const duplicate = Array.from(files.entries()).some(
-    ([id, file]) => id !== excludeId &&
-      file.get('name')?.toLowerCase() === name.toLowerCase(),
-  )
-  if (duplicate) throw new Error('A file with this name already exists.')
+function ensureFolder(ydoc, folderId) {
+  if (folderId !== null && !ydoc.getMap('workspaceFolders').has(folderId)) {
+    throw new Error('The selected folder no longer exists.')
+  }
 }
 
-export function createWorkspaceFile(ydoc, fileName, content = '') {
+function ensureUniqueName(ydoc, files, name, folderId, excludeId = null) {
+  const duplicate = Array.from(files.entries()).some(
+    ([id, file]) => id !== excludeId &&
+      (file.get('folderId') ?? null) === folderId &&
+      file.get('name')?.toLowerCase() === name.toLowerCase(),
+  )
+  if (duplicate) throw new Error('A file with this name already exists in this folder.')
+  for (const folder of ydoc.getMap('workspaceFolders').values()) {
+    if ((folder.get('parentId') ?? null) === folderId &&
+      String(folder.get('name')).toLowerCase() === name.toLowerCase()) {
+      throw new Error('A folder with this name already exists here.')
+    }
+  }
+}
+
+export function createWorkspaceFile(ydoc, fileName, content = '', folderId = null) {
   const name = validateFileName(fileName)
   if (typeof content !== 'string' || new TextEncoder().encode(content).length > MAX_IMPORT_SIZE) {
     throw new Error('File content is too large (64 KB maximum).')
@@ -102,7 +115,8 @@ export function createWorkspaceFile(ydoc, fileName, content = '') {
   if (files.size >= MAX_WORKSPACE_FILES) {
     throw new Error(`You can create up to ${MAX_WORKSPACE_FILES} files in a room.`)
   }
-  ensureUniqueName(files, name)
+  ensureFolder(ydoc, folderId)
+  ensureUniqueName(ydoc, files, name, folderId)
 
   const fileId = crypto.randomUUID()
   const file = new Y.Map()
@@ -110,6 +124,7 @@ export function createWorkspaceFile(ydoc, fileName, content = '') {
 
   ydoc.transact(() => {
     file.set('name', name)
+    file.set('folderId', folderId)
     file.set('content', text)
     files.set(fileId, file)
     if (content) text.insert(0, content)
@@ -122,10 +137,22 @@ export function renameWorkspaceFile(ydoc, fileId, fileName) {
   const files = getWorkspaceFiles(ydoc)
   const file = files.get(fileId)
   if (!file) throw new Error('This file no longer exists.')
-  ensureUniqueName(files, name, fileId)
+  const folderId = file.get('folderId') ?? null
+  ensureUniqueName(ydoc, files, name, folderId, fileId)
   if (file.get('name') !== name) {
     ydoc.transact(() => file.set('name', name))
   }
+}
+
+export function moveWorkspaceFile(ydoc, fileId, folderId = null) {
+  const files = getWorkspaceFiles(ydoc)
+  const file = files.get(fileId)
+  if (!file) throw new Error('This file no longer exists.')
+  ensureFolder(ydoc, folderId)
+  ensureUniqueName(ydoc, files, file.get('name'), folderId, fileId)
+  if ((file.get('folderId') ?? null) === folderId) return false
+  ydoc.transact(() => file.set('folderId', folderId))
+  return true
 }
 
 export function deleteWorkspaceFile(ydoc, fileId) {

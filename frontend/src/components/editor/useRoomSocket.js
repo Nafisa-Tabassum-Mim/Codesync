@@ -105,10 +105,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       ws.binaryType = 'arraybuffer'
       socketRef.current = ws
 
-      ws.onopen = () => {
-        // push everything we have (covers edits made while offline)
-        ws.send(Y.encodeStateAsUpdate(ydoc))
-      }
+
 
       ws.onmessage = (event) => {
         if (typeof event.data !== 'string') {
@@ -123,6 +120,17 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
         }
 
         if (msg.type === 'init') {
+          const key = `codesync-room-generation-${slug}`
+          try {
+            const previous = sessionStorage.getItem(key)
+            if (previous && msg.generation && previous !== msg.generation) {
+              sessionStorage.setItem(key, msg.generation)
+              window.location.reload()
+              return
+            }
+            if (msg.generation) sessionStorage.setItem(key, msg.generation)
+          } catch {}
+          ws.send(Y.encodeStateAsUpdate(ydoc))
           // the server tells us our own name and color for our cursor label
           if (msg.you) {
             awareness.setLocalState({ ...(awareness.getLocalState() ?? {}), user: msg.you })
@@ -151,6 +159,12 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
             if (id !== ydoc.clientID && state.user?.conn === msg.conn) gone.push(id)
           })
           if (gone.length) removeAwarenessStates(awareness, gone, REMOTE)
+        } else if (msg.type === 'version_restored') {
+          if (msg.generation) {
+            try { sessionStorage.setItem(`codesync-room-generation-${slug}`, msg.generation) } catch {}
+          }
+          window.location.reload()
+          return
         } else if (msg.type === 'output') {
           onOutputRef.current?.(msg)
         }
@@ -159,6 +173,10 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       ws.onclose = (e) => {
         if (socketRef.current === ws) socketRef.current = null
         if (closed) return
+        if (e.code === 4001) {
+          window.location.reload()
+          return
+        }
         if (DENIED_CODES.includes(e.code)) {
           setStatus('denied')
           return
