@@ -6,6 +6,7 @@ import {
   Code2,
   Copy,
   FolderOpen,
+  Info,
   LayoutDashboard,
   LogOut,
   Plus,
@@ -24,6 +25,9 @@ import {
   getSharedRooms,
   inviteUrl,
 } from '../services/roomService'
+import JoinRoomBox from './JoinRoomBox'
+import RecentlyJoinedRooms from './RecentlyJoinedRooms'
+import RoomInfoPanel from './RoomInfoPanel'
 
 const LANGUAGES = ['python', 'javascript', 'typescript', 'java']
 
@@ -91,11 +95,12 @@ const Modal = ({ title, onClose, children }) => {
 const CreateRoomModal = ({ onClose, onCreate, creating }) => {
   const [name, setName] = useState('')
   const [language, setLanguage] = useState('javascript')
+  const [description, setDescription] = useState('')
 
   const submit = (e) => {
     e.preventDefault()
     if (!name.trim()) return
-    onCreate({ name: name.trim(), language })
+    onCreate({ name: name.trim(), language, description: description.trim() })
   }
 
   return (
@@ -132,6 +137,21 @@ const CreateRoomModal = ({ onClose, onCreate, creating }) => {
               </option>
             ))}
           </select>
+        </div>
+
+        <div>
+          <label htmlFor="room-description" className="mb-1.5 block text-sm text-gray-300">
+            Description / Notes <span className="text-xs text-gray-500">(optional)</span>
+          </label>
+          <textarea
+            id="room-description"
+            rows={3}
+            maxLength={1000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="What is this room for? Add setup notes or goals..."
+            className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-gray-500 outline-none focus:border-orange-400"
+          />
         </div>
 
         <div className="flex justify-end gap-3 pt-2">
@@ -194,7 +214,7 @@ const StatCard = ({ icon: Icon, value, label }) => (
   </div>
 )
 
-const RoomRow = ({ room, onCopy, onDelete }) => (
+const RoomRow = ({ room, onCopy, onDelete, onInfo }) => (
   <div className="flex flex-wrap items-center gap-4 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-orange-400/30">
     <span
       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${
@@ -210,6 +230,9 @@ const RoomRow = ({ room, onCopy, onDelete }) => (
         <span className="rounded bg-white/5 px-2 py-0.5 capitalize">{room.language}</span>
         {!room.is_owner && <span>by {room.owner_name}</span>}
       </div>
+      {room.description && (
+        <p className="mt-1.5 line-clamp-2 text-xs text-gray-400">{room.description}</p>
+      )}
     </div>
 
     <p className="flex items-center gap-1.5 text-sm text-sky-300">
@@ -223,6 +246,14 @@ const RoomRow = ({ room, onCopy, onDelete }) => (
     </p>
 
     <div className="flex items-center gap-2">
+      <button
+        type="button"
+        title="Room info"
+        onClick={() => onInfo(room)}
+        className="rounded-lg border border-white/10 p-2 text-gray-300 hover:border-orange-400/50 hover:text-orange-200"
+      >
+        <Info size={16} />
+      </button>
       <button
         type="button"
         title="Copy invite link"
@@ -251,7 +282,7 @@ const RoomRow = ({ room, onCopy, onDelete }) => (
   </div>
 )
 
-const RoomList = ({ rooms, loading, emptyText, onCopy, onDelete }) => {
+const RoomList = ({ rooms, loading, emptyText, onCopy, onDelete, onInfo }) => {
   if (loading) {
     return <p className="py-10 text-center text-sm text-gray-400">Loading your rooms...</p>
   }
@@ -265,7 +296,13 @@ const RoomList = ({ rooms, loading, emptyText, onCopy, onDelete }) => {
   return (
     <div className="space-y-3">
       {rooms.map((room) => (
-        <RoomRow key={room.id} room={room} onCopy={onCopy} onDelete={onDelete} />
+        <RoomRow
+          key={room.id}
+          room={room}
+          onCopy={onCopy}
+          onDelete={onDelete}
+          onInfo={onInfo}
+        />
       ))}
     </div>
   )
@@ -316,6 +353,7 @@ const Dashboard = () => {
   const [inviting, setInviting] = useState(false)
   const [roomToDelete, setRoomToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [infoSlug, setInfoSlug] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -351,10 +389,10 @@ const Dashboard = () => {
 
   const roomMembers = myRooms.reduce((sum, r) => sum + (r.member_count - 1), 0)
 
-  const handleCreate = async ({ name, language }) => {
+  const handleCreate = async ({ name, language, description }) => {
     setCreating(true)
     try {
-      const room = await createRoom({ name, language })
+      const room = await createRoom({ name, language, description })
       setMyRooms((rooms) => [room, ...rooms])
       setShowCreate(false)
       toast.success(`Room "${room.name}" created`)
@@ -392,6 +430,19 @@ const Dashboard = () => {
     } else {
       toast.error('Could not copy the link')
     }
+  }
+
+  const handleJoinedInvite = (room) => {
+    if (!room || room.is_owner) return
+    setSharedRooms((rooms) => [room, ...rooms.filter((r) => r.id !== room.id)])
+  }
+
+  const handleDescriptionUpdated = (updated) => {
+    const applyUpdate = (rooms) =>
+      rooms.map((r) => (r.slug === updated.slug ? { ...r, description: updated.description } : r))
+    setMyRooms(applyUpdate)
+    setSharedRooms(applyUpdate)
+    toast.success('Room description updated')
   }
 
   const handleDelete = async () => {
@@ -514,6 +565,7 @@ const Dashboard = () => {
                   emptyText={q ? 'No rooms match your search.' : 'No rooms yet. Click "Create Room" to start.'}
                   onCopy={handleCopy}
                   onDelete={setRoomToDelete}
+                  onInfo={(room) => setInfoSlug(room.slug)}
                 />
               </div>
             </>
@@ -521,7 +573,9 @@ const Dashboard = () => {
 
           {tab === 'my-rooms' && (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              {/* My Rooms has no right panel, so the join box lives here */}
+              <JoinRoomBox onJoined={handleJoinedInvite} />
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-bold">My Rooms</h1>
                 <CreateButton onClick={() => setShowCreate(true)} />
               </div>
@@ -532,6 +586,7 @@ const Dashboard = () => {
                   emptyText={q ? 'No rooms match your search.' : 'No rooms yet. Click "Create Room" to start.'}
                   onCopy={handleCopy}
                   onDelete={setRoomToDelete}
+                  onInfo={(room) => setInfoSlug(room.slug)}
                 />
               </div>
             </>
@@ -539,7 +594,9 @@ const Dashboard = () => {
 
           {tab === 'shared' && (
             <>
-              <h1 className="text-2xl font-bold">Shared with me</h1>
+              {/* joining through an invite link is how rooms end up here */}
+              <JoinRoomBox onJoined={handleJoinedInvite} />
+              <h1 className="mt-6 text-2xl font-bold">Shared with me</h1>
               <p className="mt-1 text-sm text-gray-400">
                 Rooms you joined through someone's invite link.
               </p>
@@ -550,6 +607,7 @@ const Dashboard = () => {
                   emptyText={q ? 'No rooms match your search.' : 'Nothing shared with you yet.'}
                   onCopy={handleCopy}
                   onDelete={setRoomToDelete}
+                  onInfo={(room) => setInfoSlug(room.slug)}
                 />
               </div>
             </>
@@ -571,7 +629,8 @@ const Dashboard = () => {
           )}
         </main>
 
-        {/* right column */}
+        {/* right column: only on the Dashboard tab; the other tabs use the full width */}
+        {tab === 'dashboard' && (
         <aside className="flex flex-col gap-4 lg:w-80 lg:shrink-0">
           <section className="rounded-xl border border-white/10 bg-gradient-to-br from-blue-600/20 via-white/[0.03] to-transparent p-5">
             <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-orange-400/15 text-orange-300">
@@ -592,26 +651,12 @@ const Dashboard = () => {
             </button>
           </section>
 
-          <section className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-semibold">Recent Activity</h2>
-              <button
-                type="button"
-                onClick={() => setTab('activity')}
-                className="text-sm text-orange-300 hover:underline"
-              >
-                View all →
-              </button>
-            </div>
-            <ul className="space-y-2">
-              {activity.length === 0 ? (
-                <li className="py-4 text-center text-sm text-gray-400">No activity yet.</li>
-              ) : (
-                activity.slice(0, 3).map((item) => <ActivityItem key={item.id} item={item} />)
-              )}
-            </ul>
-          </section>
+          <RecentlyJoinedRooms
+            sharedRooms={sharedRooms}
+            onShowInfo={(room) => setInfoSlug(room.slug)}
+          />
         </aside>
+        )}
       </div>
 
       {showCreate && (
@@ -627,6 +672,13 @@ const Dashboard = () => {
           deleting={deleting}
           onConfirm={handleDelete}
           onCancel={() => setRoomToDelete(null)}
+        />
+      )}
+      {infoSlug && (
+        <RoomInfoPanel
+          slug={infoSlug}
+          onClose={() => setInfoSlug(null)}
+          onDescriptionUpdated={handleDescriptionUpdated}
         />
       )}
 

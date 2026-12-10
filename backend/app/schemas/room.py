@@ -9,6 +9,7 @@ Language = Literal["python", "javascript", "typescript", "java"]
 class CreateRoomRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     language: Language = "javascript"
+    description: str = Field(default="", max_length=1000)
 
     @field_validator("name")
     @classmethod
@@ -17,6 +18,11 @@ class CreateRoomRequest(BaseModel):
         if not v:
             raise ValueError("Room name cannot be empty")
         return v
+
+    @field_validator("description")
+    @classmethod
+    def clean_description(cls, v: str) -> str:
+        return v.strip()
 
 
 class RoomResponse(BaseModel):
@@ -27,6 +33,7 @@ class RoomResponse(BaseModel):
     owner_name: str
     is_owner: bool
     member_count: int
+    description: str = ""
     created_at: datetime
     joined_at: datetime | None = None
     members: list[str] = []
