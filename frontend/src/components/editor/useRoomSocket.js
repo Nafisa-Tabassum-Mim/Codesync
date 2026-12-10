@@ -129,7 +129,9 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
               return
             }
             if (msg.generation) sessionStorage.setItem(key, msg.generation)
-          } catch {}
+          } catch {
+            // sessionStorage unavailable: skip the generation check
+          }
           ws.send(Y.encodeStateAsUpdate(ydoc))
           // the server tells us our own name and color for our cursor label
           if (msg.you) {
@@ -161,7 +163,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
           if (gone.length) removeAwarenessStates(awareness, gone, REMOTE)
         } else if (msg.type === 'version_restored') {
           if (msg.generation) {
-            try { sessionStorage.setItem(`codesync-room-generation-${slug}`, msg.generation) } catch {}
+            try { sessionStorage.setItem(`codesync-room-generation-${slug}`, msg.generation) } catch { /* sessionStorage unavailable */ }
           }
           window.location.reload()
           return

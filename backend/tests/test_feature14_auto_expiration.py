@@ -16,11 +16,11 @@ class FakeSession:
         return False
 
 
-def test_automatic_expiration_disabled_by_default():
+def test_automatic_expiration_enabled_by_default():
     with patch.dict("os.environ", {}, clear=True):
-        assert expiration_enabled() is False
-    with patch.dict("os.environ", {"CODESYNC_AUTO_ROOM_EXPIRATION": "1"}):
         assert expiration_enabled() is True
+    with patch.dict("os.environ", {"CODESYNC_AUTO_ROOM_EXPIRATION": "0"}):
+        assert expiration_enabled() is False
 
 
 def test_preview_never_deletes_and_skips_loaded_rooms():
