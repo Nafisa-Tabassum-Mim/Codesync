@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.room import Room, RoomMember
 from app.models.room_activity import RoomActivity, utcnow
+from app.models.room_event import RoomEvent
 from app.models.room_generation import RoomGeneration
 from app.models.room_snapshot import RoomSnapshot
 from app.services.room_lifecycle import preview_inactive_rooms
@@ -61,6 +62,7 @@ async def cleanup_inactive_rooms(
             await db.execute(delete(RoomMember).where(RoomMember.room_id == room_id))
             await db.execute(delete(RoomSnapshot).where(RoomSnapshot.room_id == room_id))
             await db.execute(delete(RoomGeneration).where(RoomGeneration.room_id == room_id))
+            await db.execute(delete(RoomEvent).where(RoomEvent.room_id == room_id))
             await db.execute(delete(RoomActivity).where(RoomActivity.room_id == room_id))
             await db.delete(room)
             removed.append((room_id, slug, last_active))

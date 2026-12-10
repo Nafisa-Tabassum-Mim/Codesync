@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast, ToastContainer } from 'react-toastify'
 import {
@@ -26,6 +26,8 @@ import {
   inviteUrl,
 } from '../services/roomService'
 import JoinRoomBox from './JoinRoomBox'
+import ActivityFeed from '../activity/ActivityFeed'
+import { getActivity } from '../services/activityService'
 import RecentlyJoinedRooms from './RecentlyJoinedRooms'
 import RoomInfoPanel from './RoomInfoPanel'
 
@@ -308,24 +310,6 @@ const RoomList = ({ rooms, loading, emptyText, onCopy, onDelete, onInfo }) => {
   )
 }
 
-const ActivityItem = ({ item }) => {
-  const Icon = item.verb === 'created' ? Plus : Users
-  return (
-    <li className="flex items-start gap-3 rounded-lg bg-white/[0.04] px-3 py-2.5">
-      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-400/15 text-orange-300">
-        <Icon size={15} />
-      </span>
-      <div className="min-w-0 text-sm">
-        <p className="truncate">
-          You {item.verb}{' '}
-          <span className="font-medium text-orange-300">"{item.name}"</span>
-        </p>
-        <p className="text-xs text-gray-400">{timeAgo(item.time)}</p>
-      </div>
-    </li>
-  )
-}
-
 const CreateButton = ({ onClick }) => (
   <button
     type="button"
@@ -379,13 +363,17 @@ const Dashboard = () => {
   const filteredMine = myRooms.filter(matches)
   const filteredShared = sharedRooms.filter(matches)
 
-  const activity = useMemo(() => {
-    const items = [
-      ...myRooms.map((r) => ({ id: `c${r.id}`, verb: 'created', name: r.name, time: r.created_at })),
-      ...sharedRooms.map((r) => ({ id: `j${r.id}`, verb: 'joined', name: r.name, time: r.joined_at })),
-    ]
-    return items.sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 20)
-  }, [myRooms, sharedRooms])
+  // Feature 13f: the number on the "Recent Activity" card comes from the real feed
+  const [activityCount, setActivityCount] = useState(0)
+  useEffect(() => {
+    let cancelled = false
+    getActivity({ limit: 20 })
+      .then((feed) => !cancelled && setActivityCount(feed.items.length))
+      .catch(() => {}) // the card just stays at 0
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const roomMembers = myRooms.reduce((sum, r) => sum + (r.member_count - 1), 0)
 
@@ -545,7 +533,7 @@ const Dashboard = () => {
                 <StatCard icon={FolderOpen} value={myRooms.length} label="Total Rooms" />
                 <StatCard icon={Share2} value={sharedRooms.length} label="Shared With Me" />
                 <StatCard icon={Users} value={roomMembers} label="Room Members" />
-                <StatCard icon={Clock} value={activity.length} label="Recent Activity" />
+                <StatCard icon={Clock} value={activityCount} label="Recent Activity" />
               </div>
 
               <div className="mt-8 flex items-center justify-between">
@@ -613,20 +601,8 @@ const Dashboard = () => {
             </>
           )}
 
-          {tab === 'activity' && (
-            <>
-              <h1 className="text-2xl font-bold">Recent Activity</h1>
-              <ul className="mt-5 space-y-2">
-                {activity.length === 0 ? (
-                  <li className="rounded-lg border border-dashed border-white/15 py-10 text-center text-sm text-gray-400">
-                    No activity yet.
-                  </li>
-                ) : (
-                  activity.map((item) => <ActivityItem key={item.id} item={item} />)
-                )}
-              </ul>
-            </>
-          )}
+          {/* Feature 13f: what happened in your rooms (runs, languages, versions, joins) */}
+          {tab === 'activity' && <ActivityFeed onOpenRoom={(slug) => navigate(`/room/${slug}`)} />}
         </main>
 
         {/* right column: only on the Dashboard tab; the other tabs use the full width */}

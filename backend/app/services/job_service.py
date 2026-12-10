@@ -134,6 +134,8 @@ async def submit_job(
     source_code: str,
     stdin: str,
     max_active: int,
+    room_id: int | None = None,
+    file_name: str | None = None,
 ) -> ExecutionJob:
     validate_request(language, source_code, stdin)
     job = ExecutionJob(id=uuid.uuid4().hex, user_id=user_id, language=language)
@@ -148,6 +150,8 @@ async def submit_job(
                 "language": language,
                 "sourceCode": source_code,
                 "stdin": stdin,
+                # Feature 13f: a run from a room goes into its activity feed
+                **({"roomId": room_id, "fileName": file_name} if room_id else {}),
             },
             {
                 "jobId": job.id,

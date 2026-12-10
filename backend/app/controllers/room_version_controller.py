@@ -10,6 +10,7 @@ from app.dependencies import get_current_user
 from app.models.room import Room, RoomMember
 from app.models.room_snapshot import RoomSnapshot
 from app.models.user import User
+from app.services import room_events
 from app.services.room_doc import InvalidUpdate, RoomDoc
 from app.services.room_generation import start_new_generation
 from app.services.room_versions import get_room_version, list_room_versions, save_room_version
@@ -71,6 +72,10 @@ async def create_version(
         raise HTTPException(status_code=413, detail="Room content is too large")
 
     version = await save_room_version(db, room_id, state)
+    if version is not None:  # Feature 13f: activity feed
+        await room_events.record_event(
+            db, room_id, user.id, room_events.VERSION_SAVED, {"version": version.id}
+        )
     await db.commit()
     if version is None:
         latest = await list_room_versions(db, room_id, limit=1)
@@ -185,6 +190,11 @@ async def restore_version(
             *(disconnect_for_restore(client) for client in list(live_room.clients)),
             return_exceptions=True,
         )
+    if result["restored"]:  # Feature 13f: activity feed
+        await room_events.record_event(
+            db, room_id, user.id, room_events.VERSION_RESTORED, {"version": version_id}
+        )
+        await db.commit()
     return result
 
 
