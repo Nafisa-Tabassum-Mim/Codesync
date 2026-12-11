@@ -11,16 +11,21 @@ import RoomInfoPanel from './RoomInfoPanel'
 const AVATAR_COLORS = ['bg-orange-400', 'bg-sky-400', 'bg-amber-300', 'bg-blue-400']
 const DEFAULT_SETTINGS = { theme: 'codesync-dark', fontSize: 14 }
 
+// connection status from useRoomSocket (Feature 9 adds online, reconnecting, offline)
 const DOT = {
   live: 'bg-emerald-400',
+  online: 'bg-sky-400',
   connecting: 'bg-yellow-400',
+  reconnecting: 'bg-yellow-400',
   denied: 'bg-red-500',
   offline: 'bg-gray-500',
 }
 const STATUS_TEXT = {
+  online: 'Online, syncing...',
   connecting: 'Connecting...',
+  reconnecting: 'Reconnecting...',
   denied: 'No access',
-  offline: 'Offline',
+  offline: 'Offline · edits saved on this device',
 }
 
 function loadSettings() {
@@ -237,7 +242,7 @@ const Myroom = () => {
           <span className="flex items-center gap-2 text-sm">
             <span className={`h-2.5 w-2.5 rounded-full ${DOT[live.status] ?? DOT.connecting}`} />
             {isLive ? (
-              <span className="text-emerald-300">{live.presence.count} online</span>
+              <span className="text-emerald-300">Synced · {live.presence.count} online</span>
             ) : (
               <span className="text-gray-400">{STATUS_TEXT[live.status]}</span>
             )}
