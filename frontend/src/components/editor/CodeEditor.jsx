@@ -10,6 +10,7 @@ import FileExplorer from './FileExplorer.jsx'
 import { getFileLanguage, getWorkspaceFile, getWorkspaceFileText, getWorkspaceFiles } from './workspaceFiles.js'
 import Output from './Output.jsx'
 import RecoveredEdits from './RecoveredEdits.jsx'
+import { MAX_CODE_CHARS, SIZE_WARNING_CHARS, countChars } from './runLimits.js'
 import { useRoomSocket } from './useRoomSocket.js'
 
 // custom dark theme: navy background, light-orange and blue syntax colors
@@ -60,12 +61,14 @@ const CodeEditor = ({
   const undoRef = useRef(null)
   const markerListener = useRef(null)
   const cursorListener = useRef(null)
+  const sizeListener = useRef(null)
 
   const [language, setLanguage] = useState(initialLanguage)
   const [selectedFileId, setSelectedFileId] = useState(null)
   const [, setFileRevision] = useState(0)
   const [result, setResult] = useState(null)
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
+  const [codeChars, setCodeChars] = useState(0) // Feature 13a: size counter
 
   const onOutput = useCallback((msg) => {
     setResult({ text: msg.output, isError: msg.isError, by: msg.user })
@@ -126,6 +129,7 @@ const CodeEditor = ({
       bindingRef.current?.destroy()
       markerListener.current?.dispose()
       cursorListener.current?.dispose()
+      sizeListener.current?.dispose()
     },
     [],
   )
@@ -147,6 +151,7 @@ const CodeEditor = ({
     undoRef.current?.destroy()
     markerListener.current?.dispose()
     cursorListener.current?.dispose()
+    sizeListener.current?.dispose()
     monacoRef.current = monaco
     editorRef.current = editor
     const model = editor.getModel()
@@ -186,6 +191,10 @@ const CodeEditor = ({
     cursorListener.current = editor.onDidChangeCursorPosition((e) =>
       setCursor({ line: e.position.lineNumber, col: e.position.column }),
     )
+    // Feature 13a: count characters the way the server does, for the size counter
+    const updateSize = () => setCodeChars(countChars(model.getValue()))
+    updateSize()
+    sizeListener.current = editor.onDidChangeModelContent(updateSize)
     editor.focus()
   }
 
@@ -257,6 +266,15 @@ const CodeEditor = ({
 
         {/* status bar */}
         <div className="flex items-center justify-end gap-5 border-t border-white/10 px-4 py-1.5 text-xs text-gray-400">
+          {/* Feature 13a: shown only when the code gets close to the Run size limit */}
+          {codeChars >= SIZE_WARNING_CHARS && (
+            <span
+              className={codeChars > MAX_CODE_CHARS ? 'font-medium text-red-400' : 'text-amber-300'}
+              title={`Run accepts up to ${MAX_CODE_CHARS.toLocaleString('en-US')} characters`}
+            >
+              {codeChars.toLocaleString('en-US')} / {MAX_CODE_CHARS.toLocaleString('en-US')} characters
+            </span>
+          )}
           <span>
             Ln {cursor.line}, Col {cursor.col}
           </span>
@@ -275,6 +293,7 @@ const CodeEditor = ({
         result={result}
         onResult={handleResult}
         isOffline={status === 'offline'}
+        codeChars={codeChars}
       />
     </div>
   )
