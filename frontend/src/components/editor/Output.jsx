@@ -42,7 +42,17 @@ function toResult(job) {
   }
 }
 
-const Output = ({ editorRef, language, result, onResult, isOffline = false, codeChars = 0, runRef }) => {
+const Output = ({
+  editorRef,
+  language,
+  result,
+  onResult,
+  isOffline = false,
+  codeChars = 0,
+  runRef,
+  roomSlug,
+  fileName,
+}) => {
   const [stdin, setStdin] = useState('')
   const [submitting, setSubmitting] = useState(false)
   // Feature 13a: set when the server refused a run for being too frequent
@@ -82,7 +92,7 @@ const Output = ({ editorRef, language, result, onResult, isOffline = false, code
     }
     try {
       setSubmitting(true)
-      await run(language, sourceCode, stdin)
+      await run(language, sourceCode, stdin, { roomSlug, fileName }) // Feature 13f: for the activity feed
     } catch (error) {
       console.log(error)
       const limit = readRunLimit(error)

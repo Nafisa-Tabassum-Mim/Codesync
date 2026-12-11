@@ -15,13 +15,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from redis.exceptions import RedisError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.database import get_db
 from app.core.redis_client import get_queue, get_redis
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.execution import ExecuteRequest, JobResponse
-from app.services import execution_service, job_service, run_rate_limit
+from app.services import collab_service, execution_service, job_service, run_rate_limit
 
 router = APIRouter(prefix="/api/jobs", tags=["execution"])
 
@@ -30,10 +32,19 @@ QUEUE_DOWN = "The code runner queue is not available right now. Please try again
 
 
 @router.post("", response_model=JobResponse, status_code=202)
-async def submit_run(req: ExecuteRequest, user: User = Depends(get_current_user)):
+async def submit_run(
+    req: ExecuteRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     try:
         # Feature 13a: count this Run first, so even bad requests are rate limited
         await run_rate_limit.check_and_count(get_redis(), user.id)
+        # Feature 13f: a run from a room shows in that room's activity feed,
+        # but only a room this user is really in
+        room_id = None
+        if req.roomSlug:
+            room_id = (await collab_service.authorize(db, user, req.roomSlug)).id
         job = await job_service.submit_job(
             get_redis(),
             get_queue(),
@@ -42,7 +53,11 @@ async def submit_run(req: ExecuteRequest, user: User = Depends(get_current_user)
             source_code=req.sourceCode,
             stdin=req.stdin,
             max_active=settings.MAX_ACTIVE_JOBS_PER_USER,
+            room_id=room_id,
+            file_name=req.fileName,
         )
+    except (collab_service.RoomNotFound, collab_service.RoomForbidden):
+        raise HTTPException(404, "Room not found")
     except execution_service.UnsupportedLanguage:
         supported = ", ".join(execution_service.RUNNERS)
         raise HTTPException(400, f"Unsupported language: {req.language!r}. Supported: {supported}")

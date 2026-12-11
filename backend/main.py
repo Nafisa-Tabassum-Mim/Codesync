@@ -7,6 +7,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import models  # noqa: F401  (registers tables)
 from app.controllers import auth_controller, execution_controller, collab_controller, invite_join_controller, room_controller, room_notes_controller
+from app.controllers import room_event_controller
 from app.core.config import settings
 from app.core.request_size import RunRequestSizeLimit
 from app.core.database import Base, SessionLocal, engine
@@ -67,3 +68,4 @@ app.include_router(room_controller.router)
 app.include_router(invite_join_controller.router)
 app.include_router(room_notes_controller.router)
 app.include_router(collab_controller.router)
+app.include_router(room_event_controller.router)  # Feature 13f: activity feed

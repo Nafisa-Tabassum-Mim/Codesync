@@ -5,7 +5,7 @@ from fastapi import APIRouter, WebSocket
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.services import auth_service, collab_service
+from app.services import auth_service, collab_service, room_events
 from app.services.collab_service import Client, hub
 from app.services.room_doc import EMPTY_UPDATE, InvalidUpdate
 from app.services.room_lifecycle import touch_room_activity
@@ -151,6 +151,7 @@ async def room_socket(websocket: WebSocket, slug: str):
                 )
                 if language not in collab_service.LANGUAGES or not snippet_ok:
                     continue
+                previous = doc.language
                 # the server decides the order, so two people clicking at once
                 # (or two people opening an empty room) cannot clash
                 news = (
@@ -161,6 +162,12 @@ async def room_socket(websocket: WebSocket, slug: str):
                 if news != EMPTY_UPDATE:
                     hub.mark_dirty(slug)
                     await hub.broadcast_bytes(slug, news)  # everyone, sender included
+                    # Feature 13f: a real switch goes into the activity feed
+                    if kind == "language" and previous and previous != language:
+                        await room_events.record_event_safely(
+                            SessionLocal, room.id, client.user_id, room_events.LANGUAGE,
+                            {"from": previous, "to": language},
+                        )
     finally:
         hub.leave(slug, client)
         if not hub._rooms[slug].clients:

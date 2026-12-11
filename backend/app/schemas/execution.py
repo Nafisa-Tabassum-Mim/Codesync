@@ -10,6 +10,9 @@ class ExecuteRequest(BaseModel):
     sourceCode: str
     # text from the "Input (stdin)" box; the program reads it with input(), Scanner, readline
     stdin: str = Field(default="", max_length=MAX_STDIN_CHARS)
+    # Feature 13f: where the run happened, for the room's activity feed (optional)
+    roomSlug: str | None = Field(default=None, max_length=64)
+    fileName: str | None = Field(default=None, max_length=100)
 
 
 class ActiveLimits(BaseModel):

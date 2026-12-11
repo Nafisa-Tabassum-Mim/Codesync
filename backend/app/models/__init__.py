@@ -5,3 +5,4 @@ from app.models.room_activity import RoomActivity
 from app.models.room_version import RoomVersion
 from app.models.room_generation import RoomGeneration  # noqa: F401
 from app.models.room_note import RoomNote  # noqa: F401
+from app.models.room_event import RoomEvent  # noqa: F401

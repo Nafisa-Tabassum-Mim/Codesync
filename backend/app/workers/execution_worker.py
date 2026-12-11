@@ -23,7 +23,8 @@ from bullmq import Worker
 from app.core.config import settings
 from app.core.redis_client import close_redis, get_redis
 from app.models.execution_job import JobStatus
-from app.services import execution_service, job_service
+from app.core.database import SessionLocal
+from app.services import execution_service, job_service, room_events
 
 log = logging.getLogger("codesync.worker")
 
@@ -71,10 +72,30 @@ async def process(job, token) -> None:
         else:
             await job_service.mark_finished(redis, job_id, result)
             log.info("job %s: %s", job_id, result["run"]["verdict"])
+            await record_run(data, result)
         finally:
             watcher.cancel()
     finally:
         await job_service.release_quota(redis, user_id, job_id)
+
+
+async def record_run(data: dict, result: dict) -> None:
+    """Feature 13f: "Dania ran main.py · finished" in the room's activity feed."""
+    if not data.get("roomId"):
+        return  # not run from a room
+    run = result["run"]
+    await room_events.record_event_safely(
+        SessionLocal,
+        data["roomId"],
+        data["userId"],
+        room_events.RUN,
+        {
+            "file": data.get("fileName"),
+            "language": data["language"],
+            "verdict": run["verdict"],
+            "message": run.get("message") or None,
+        },
+    )
 
 
 async def main() -> None:
