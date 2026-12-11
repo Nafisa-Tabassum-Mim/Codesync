@@ -12,6 +12,7 @@ import {
   secondsLeft,
 } from './runLimits.js'
 import { useRunJob } from './useRunJob.js'
+import { isRunShortcut } from './editorShortcuts.js'
 
 const MAX_STDIN_CHARS = 64 * 1024
 
@@ -41,7 +42,7 @@ function toResult(job) {
   }
 }
 
-const Output = ({ editorRef, language, result, onResult, isOffline = false, codeChars = 0 }) => {
+const Output = ({ editorRef, language, result, onResult, isOffline = false, codeChars = 0, runRef }) => {
   const [stdin, setStdin] = useState('')
   const [submitting, setSubmitting] = useState(false)
   // Feature 13a: set when the server refused a run for being too frequent
@@ -68,9 +69,11 @@ const Output = ({ editorRef, language, result, onResult, isOffline = false, code
   const wait = secondsLeft(runLimit, now)
   const tooLarge = codeChars > MAX_CODE_CHARS // Feature 13a
 
+  const canRun = !busy && runnable && !isOffline && wait === 0 && !tooLarge
+
   const runCode = async () => {
     const sourceCode = editorRef.current?.getValue()
-    if (!sourceCode || wait > 0) return
+    if (!sourceCode || !canRun) return // Ctrl+Enter follows the same rules as the button
     // Feature 13a: the server would refuse it anyway, so say so straight away
     const chars = countChars(sourceCode)
     if (chars > MAX_CODE_CHARS) {
@@ -94,6 +97,11 @@ const Output = ({ editorRef, language, result, onResult, isOffline = false, code
     }
   }
 
+  // Feature 13d: the editor's Ctrl+Enter calls this
+  useEffect(() => {
+    if (runRef) runRef.current = runCode
+  })
+
   const cancelCode = async () => {
     try {
       await cancel()
@@ -112,7 +120,7 @@ const Output = ({ editorRef, language, result, onResult, isOffline = false, code
         <button
           type="button"
           onClick={runCode}
-          disabled={busy || !runnable || isOffline || wait > 0 || tooLarge}
+          disabled={!canRun}
           title={
             isOffline
               ? 'Running code needs a connection'
@@ -121,7 +129,7 @@ const Output = ({ editorRef, language, result, onResult, isOffline = false, code
                 : wait > 0
                   ? runLimit.message
                   : runnable
-                    ? undefined
+                    ? 'Run Code (Ctrl+Enter)'
                     : 'Only Python, JavaScript, TypeScript and Java files can be run'
           }
           className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-orange-400 py-3 text-sm font-semibold text-[#1a1208] shadow-lg shadow-orange-500/20 hover:bg-orange-300 disabled:cursor-not-allowed disabled:opacity-60"
@@ -196,6 +204,11 @@ const Output = ({ editorRef, language, result, onResult, isOffline = false, code
           id="stdin"
           value={stdin}
           onChange={(e) => setStdin(e.target.value)}
+          onKeyDown={(e) => {
+            if (!isRunShortcut(e)) return
+            e.preventDefault()
+            runCode()
+          }}
           maxLength={MAX_STDIN_CHARS}
           rows={3}
           disabled={busy}

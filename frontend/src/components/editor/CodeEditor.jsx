@@ -1,6 +1,7 @@
 import './monacoSetup.js' // must run before <Editor/> mounts
 import Editor from '@monaco-editor/react'
-import { FileCode2 } from 'lucide-react'
+import { Check, Copy, Download, FileCode2 } from 'lucide-react'
+import { toast } from 'react-toastify'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MonacoBinding } from 'y-monaco'
 import { UndoManager } from 'yjs'
@@ -11,6 +12,8 @@ import { getFileLanguage, getWorkspaceFile, getWorkspaceFileText, getWorkspaceFi
 import Output from './Output.jsx'
 import RecoveredEdits from './RecoveredEdits.jsx'
 import { MAX_CODE_CHARS, SIZE_WARNING_CHARS, countChars } from './runLimits.js'
+import { downloadTextFile, fixContextMenuPaste, isSaveShortcut } from './editorShortcuts.js'
+import { copyText } from '../services/roomService.js'
 import { useRoomSocket } from './useRoomSocket.js'
 
 // custom dark theme: navy background, light-orange and blue syntax colors
@@ -62,6 +65,9 @@ const CodeEditor = ({
   const markerListener = useRef(null)
   const cursorListener = useRef(null)
   const sizeListener = useRef(null)
+  const pasteFix = useRef(null) // Feature 13d: right-click Paste
+  const runRef = useRef(null) // Feature 13d: Output's Run, for Ctrl+Enter
+  const downloadRef = useRef(null) // Feature 13d: download the open file, for Ctrl+S
 
   const [language, setLanguage] = useState(initialLanguage)
   const [selectedFileId, setSelectedFileId] = useState(null)
@@ -69,6 +75,7 @@ const CodeEditor = ({
   const [result, setResult] = useState(null)
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
   const [codeChars, setCodeChars] = useState(0) // Feature 13a: size counter
+  const [copied, setCopied] = useState(false) // Feature 13d: "Copied" on the button
 
   const onOutput = useCallback((msg) => {
     setResult({ text: msg.output, isError: msg.isError, by: msg.user })
@@ -130,6 +137,7 @@ const CodeEditor = ({
       markerListener.current?.dispose()
       cursorListener.current?.dispose()
       sizeListener.current?.dispose()
+      pasteFix.current?.dispose()
     },
     [],
   )
@@ -152,6 +160,7 @@ const CodeEditor = ({
     markerListener.current?.dispose()
     cursorListener.current?.dispose()
     sizeListener.current?.dispose()
+    pasteFix.current?.dispose()
     monacoRef.current = monaco
     editorRef.current = editor
     const model = editor.getModel()
@@ -187,6 +196,11 @@ const CodeEditor = ({
     editor.addCommand(KeyMod.CtrlCmd | KeyCode.KeyZ, () => undoManager.undo())
     editor.addCommand(KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyZ, () => undoManager.redo())
     editor.addCommand(KeyMod.CtrlCmd | KeyCode.KeyY, () => undoManager.redo())
+    // Feature 13d: Ctrl+Enter runs the code (same rules as the Run button)
+    editor.addCommand(KeyMod.CtrlCmd | KeyCode.Enter, () => runRef.current?.())
+    pasteFix.current = fixContextMenuPaste(monaco, editor, () =>
+      toast.info('Your browser blocked pasting from the menu. Use Ctrl+V instead.', { toastId: 'paste-blocked' }),
+    )
 
     cursorListener.current = editor.onDidChangeCursorPosition((e) =>
       setCursor({ line: e.position.lineNumber, col: e.position.column }),
@@ -220,6 +234,31 @@ const CodeEditor = ({
 
   const mainFileName = FILE_NAMES[language] ?? 'main.txt'
   const fileName = selectedFile?.get('name') ?? mainFileName
+
+  // Feature 13d: download or copy the open file
+  const downloadFile = () => downloadTextFile(fileName, editorRef.current?.getValue() ?? '')
+  const copyCode = async () => {
+    if (await copyText(editorRef.current?.getValue() ?? '')) {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } else {
+      toast.error('Could not copy. Select the code and press Ctrl+C instead.', { toastId: 'copy-error' })
+    }
+  }
+  useEffect(() => {
+    downloadRef.current = downloadFile
+  })
+
+  // Ctrl+S anywhere in the room downloads the open file instead of saving the page
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!isSaveShortcut(e)) return
+      e.preventDefault()
+      downloadRef.current?.()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [])
   const editorLanguage = selectedFile ? getFileLanguage(fileName) : language
   // Apply the selected file's language to Monaco and clear stale error marks.
   useEffect(() => {
@@ -246,6 +285,27 @@ const CodeEditor = ({
           <div className="flex items-center gap-2 border-b-2 border-orange-400 bg-orange-400/10 px-4 py-2.5 text-sm text-white">
             <FileCode2 size={15} className="text-orange-300" />
             {fileName}
+          </div>
+          {/* Feature 13d: copy or download the open file */}
+          <div className="ml-auto flex items-center gap-1 px-2">
+            <button
+              type="button"
+              onClick={copyCode}
+              title={`Copy the code in ${fileName}`}
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-gray-300 hover:bg-white/10 hover:text-white"
+            >
+              {copied ? <Check size={14} className="text-emerald-300" /> : <Copy size={14} />}
+              {copied ? 'Copied' : 'Copy code'}
+            </button>
+            <button
+              type="button"
+              onClick={downloadFile}
+              title={`Download ${fileName} (Ctrl+S)`}
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-gray-300 hover:bg-white/10 hover:text-white"
+            >
+              <Download size={14} />
+              Download {fileName}
+            </button>
           </div>
         </div>
 
@@ -294,6 +354,7 @@ const CodeEditor = ({
         onResult={handleResult}
         isOffline={status === 'offline'}
         codeChars={codeChars}
+        runRef={runRef}
       />
     </div>
   )
