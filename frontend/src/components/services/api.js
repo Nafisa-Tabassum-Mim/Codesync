@@ -19,3 +19,9 @@ export const cancelRun = async (jobId) => {
   const response = await API.post(`/jobs/${jobId}/cancel`);
   return response.data;
 };
+
+// Feature 26: ask AI why a run failed (only the asker sees the answer)
+export const explainError = async (slug, { language, code, output }) => {
+  const response = await API.post(`/rooms/${encodeURIComponent(slug)}/explain`, { language, code, output });
+  return response.data;
+};

@@ -12,6 +12,7 @@ import {
   secondsLeft,
 } from './runLimits.js'
 import { useRunJob } from './useRunJob.js'
+import AiExplain from './AiExplain.jsx'
 import { isRunShortcut } from './editorShortcuts.js'
 
 const MAX_STDIN_CHARS = 64 * 1024
@@ -50,6 +51,7 @@ const Output = ({
   isOffline = false,
   codeChars = 0,
   runRef,
+  roomSlug,
 }) => {
   const [stdin, setStdin] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -278,6 +280,16 @@ const Output = ({
           </p>
         )}
       </section>
+
+      {/* Feature 26: ask AI why the run failed */}
+      <AiExplain
+        roomSlug={roomSlug}
+        language={language}
+        editorRef={editorRef}
+        result={result}
+        isActive={isActive}
+        isOffline={isOffline}
+      />
     </aside>
   )
 }

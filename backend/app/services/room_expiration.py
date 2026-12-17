@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.ai_explanation import AiExplanation
 from app.models.room import Room, RoomMember
 from app.models.room_activity import RoomActivity, utcnow
 from app.models.room_event import RoomEvent
@@ -63,6 +64,7 @@ async def cleanup_inactive_rooms(
             await db.execute(delete(RoomSnapshot).where(RoomSnapshot.room_id == room_id))
             await db.execute(delete(RoomGeneration).where(RoomGeneration.room_id == room_id))
             await db.execute(delete(RoomEvent).where(RoomEvent.room_id == room_id))
+            await db.execute(delete(AiExplanation).where(AiExplanation.room_id == room_id))
             await db.execute(delete(RoomActivity).where(RoomActivity.room_id == room_id))
             await db.delete(room)
             removed.append((room_id, slug, last_active))
