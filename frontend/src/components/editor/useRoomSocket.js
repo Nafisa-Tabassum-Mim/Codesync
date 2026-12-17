@@ -17,6 +17,7 @@ import {
   setKnownGeneration,
   setUnsyncedEdits,
 } from './recoveredEdits.js'
+import { createSocketListeners } from './socketListeners.js'
 
 const RETRY_MS = 2000
 const LOCAL_LOAD_TIMEOUT_MS = 1500 // browser storage blocked: carry on online-only
@@ -62,6 +63,8 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
   const seedRef = useRef(seed)
   const [status, setStatus] = useState('connecting')
   const [presence, setPresence] = useState({ count: 0, users: [] })
+  // other features (chat, voice, line comments) listen to the socket through this
+  const listeners = useMemo(() => createSocketListeners(), [])
 
   useEffect(() => {
     onOutputRef.current = onOutput
@@ -160,6 +163,8 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
         } catch {
           return
         }
+        if (!msg || typeof msg !== 'object') return
+        listeners.emit(msg)
 
         if (msg.type === 'init') {
           // The generation changes only when a version is restored. Another one
@@ -308,8 +313,9 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       socketRef.current?.close()
       socketRef.current = null
     }
-  }, [slug, ydoc])
+  }, [slug, ydoc, listeners])
 
+  // send one JSON message to the server; does nothing while not connected
   const sendJson = useCallback((obj) => {
     const ws = socketRef.current
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj))
@@ -326,5 +332,14 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     [sendJson],
   )
 
-  return { ydoc, awarenessRef, status, presence, sendOutput, sendLanguage }
+  return {
+    ydoc,
+    awarenessRef,
+    status,
+    presence,
+    sendOutput,
+    sendLanguage,
+    sendJson,
+    subscribe: listeners.subscribe,
+  }
 }
