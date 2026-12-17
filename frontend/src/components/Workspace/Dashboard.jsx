@@ -561,17 +561,30 @@ const Dashboard = () => {
 
           {tab === 'my-rooms' && (
             <>
-              {/* My Rooms has no right panel, so the join box lives here */}
-              <JoinRoomBox onJoined={handleJoinedInvite} />
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-bold">My Rooms</h1>
                 <CreateButton onClick={() => setShowCreate(true)} />
               </div>
-              <div className="mt-5">
+              <h2 className="mt-5 text-lg font-semibold">Created by me</h2>
+              <div className="mt-3">
                 <RoomList
                   rooms={filteredMine}
                   loading={loading}
                   emptyText={q ? 'No rooms match your search.' : 'No rooms yet. Click "Create Room" to start.'}
+                  onCopy={handleCopy}
+                  onDelete={setRoomToDelete}
+                  onInfo={(room) => setInfoSlug(room.slug)}
+                />
+              </div>
+
+              {/* rooms other people shared with you, under your own */}
+              <h2 className="mt-8 text-lg font-semibold">Shared with me</h2>
+              <p className="mt-1 text-sm text-gray-400">Rooms you joined through someone's invite link.</p>
+              <div className="mt-3">
+                <RoomList
+                  rooms={filteredShared}
+                  loading={loading}
+                  emptyText={q ? 'No shared rooms match your search.' : 'Nothing shared with you yet.'}
                   onCopy={handleCopy}
                   onDelete={setRoomToDelete}
                   onInfo={(room) => setInfoSlug(room.slug)}
