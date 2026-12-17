@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # ---- Explain this error (Feature 26) ----
     GROQ_API_KEY: str = ""  # free key from console.groq.com; empty = AI help switched off
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
     AI_EXPLAIN_PER_USER: int = 5  # requests per user...
     AI_EXPLAIN_WINDOW_MIN: int = 10  # ...in this many minutes
     AI_EXPLAIN_DAILY_LIMIT: int = 200  # requests for the whole server in 24 hours

@@ -36,6 +36,21 @@ export function splitAnswer(answer) {
   return pieces
 }
 
+// Inside a text piece: **bold** and `code` become their own pieces. The
+// component shows them with <strong> and <code>, still as text, never as HTML.
+export function inlinePieces(text) {
+  const pieces = []
+  const pattern = /\*\*(.+?)\*\*|`([^`\n]+)`/g
+  let last = 0
+  for (const match of (text ?? '').matchAll(pattern)) {
+    if (match.index > last) pieces.push({ type: 'text', value: text.slice(last, match.index) })
+    pieces.push(match[1] !== undefined ? { type: 'bold', value: match[1] } : { type: 'code', value: match[2] })
+    last = match.index + match[0].length
+  }
+  if (last < (text ?? '').length) pieces.push({ type: 'text', value: text.slice(last) })
+  return pieces
+}
+
 // The AI limit's 429 answer as {until, daily, message}, or null for any other error.
 export function readAiLimit(error, now = Date.now()) {
   const detail = error?.response?.data?.detail

@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   aiErrorText,
   canExplain,
+  inlinePieces,
   outputForAi,
   readAiLimit,
   splitAnswer,
@@ -73,4 +74,16 @@ test('error messages are readable', () => {
   assert.equal(aiErrorText(refused(401, 'Not authenticated')), 'Please log in to use AI help')
   assert.equal(aiErrorText(new Error('Network Error')), 'Could not reach the server. Check your connection.')
   assert.equal(aiErrorText(refused(500, null)), 'AI help is unavailable right now. Please try again later.')
+})
+
+test('**bold** and `code` inside text become their own pieces', () => {
+  assert.deepEqual(inlinePieces('**What went wrong:** Line 2 uses `nam`.'), [
+    { type: 'bold', value: 'What went wrong:' },
+    { type: 'text', value: ' Line 2 uses ' },
+    { type: 'code', value: 'nam' },
+    { type: 'text', value: '.' },
+  ])
+  assert.deepEqual(inlinePieces('plain'), [{ type: 'text', value: 'plain' }])
+  assert.deepEqual(inlinePieces('a ** b'), [{ type: 'text', value: 'a ** b' }]) // no pair: left as it is
+  assert.deepEqual(inlinePieces('**<b>x</b>**'), [{ type: 'bold', value: '<b>x</b>' }]) // still text
 })

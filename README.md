@@ -94,7 +94,7 @@ When a run fails, the output panel shows **Explain this error**. The backend sen
 
 ```text
 GROQ_API_KEY=your-key-here
-GROQ_MODEL=llama-3.3-70b-versatile   # optional
+GROQ_MODEL=openai/gpt-oss-120b      # optional
 AI_EXPLAIN_PER_USER=5                # requests per user...
 AI_EXPLAIN_WINDOW_MIN=10             # ...in this many minutes
 AI_EXPLAIN_DAILY_LIMIT=200           # requests for the whole server in 24 hours
