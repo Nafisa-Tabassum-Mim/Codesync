@@ -354,6 +354,7 @@ const CodeEditor = ({
         isOffline={status === 'offline'}
         codeChars={codeChars}
         runRef={runRef}
+        roomSlug={roomSlug}
       />
     </div>
   )
