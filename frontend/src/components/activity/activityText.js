@@ -1,6 +1,6 @@
 // Feature 13f: how one activity feed item reads, e.g.
-//   "Nafisa ran main.py · finished"
-//   "You changed the language from Python to Java"
+//   "Nafisa edited main.py"
+//   "You renamed helper.py to utils.py"
 
 const LANGUAGE_NAMES = {
   python: 'Python',
@@ -9,36 +9,21 @@ const LANGUAGE_NAMES = {
   java: 'Java',
 }
 
-const LIMIT_VERDICTS = new Set([
-  'time_limit',
-  'cpu_time_limit',
-  'memory_limit',
-  'process_limit',
-  'output_limit',
-])
-
 export const languageName = (id) => LANGUAGE_NAMES[id] ?? id ?? 'another language'
-
-// how a run ended -> short text and a tone for its colour
-function runResult(detail) {
-  const verdict = detail.verdict
-  if (verdict === 'ok') return { result: 'finished', tone: 'ok' }
-  if (verdict === 'runtime_error') return { result: 'ended with an error', tone: 'error' }
-  if (LIMIT_VERDICTS.has(verdict)) {
-    return { result: detail.message || 'stopped at a limit', tone: 'warn' }
-  }
-  if (verdict === 'cancelled') return { result: 'was stopped', tone: 'neutral' }
-  if (verdict === 'system_error') return { result: 'could not run', tone: 'error' }
-  return { result: '', tone: 'neutral' }
-}
 
 // -> { who, action, result, tone }; the list shows "<who> <action> · <result>"
 export function describeActivity(item) {
   const who = item.user?.isYou ? 'You' : item.user?.name || 'Someone'
   const detail = item.detail ?? {}
   switch (item.kind) {
-    case 'run':
-      return { who, action: `ran ${detail.file || 'the code'}`, ...runResult(detail) }
+    case 'edited':
+      return { who, action: `edited ${detail.file || 'a file'}`, result: '', tone: 'neutral' }
+    case 'file_created':
+      return { who, action: `added the file ${detail.file || ''}`.trim(), result: '', tone: 'ok' }
+    case 'file_renamed':
+      return { who, action: `renamed ${detail.from || 'a file'} to ${detail.to || 'a new name'}`, result: '', tone: 'neutral' }
+    case 'file_deleted':
+      return { who, action: `deleted the file ${detail.file || ''}`.trim(), result: '', tone: 'error' }
     case 'language':
       return {
         who,

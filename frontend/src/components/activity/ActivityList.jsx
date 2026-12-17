@@ -1,10 +1,13 @@
-import { Languages, Play, Plus, RotateCcw, Save, UserPlus } from 'lucide-react'
+import { FileMinus, FilePen, FilePlus, Languages, Pencil, Plus, RotateCcw, Save, UserPlus } from 'lucide-react'
 import { describeActivity, timeAgo } from './activityText.js'
 
 // Feature 13f: the rows of an activity feed (used on the dashboard and in a room)
 
 const ICONS = {
-  run: Play,
+  edited: Pencil,
+  file_created: FilePlus,
+  file_renamed: FilePen,
+  file_deleted: FileMinus,
   language: Languages,
   version_saved: Save,
   version_restored: RotateCcw,
@@ -38,7 +41,7 @@ const ActivityList = ({ items, showRoom = true, onOpenRoom, emptyText = 'No acti
     <ul className="space-y-2">
       {items.map((item) => {
         const { who, action, result, tone } = describeActivity(item)
-        const Icon = ICONS[item.kind] ?? Play
+        const Icon = ICONS[item.kind] ?? Pencil
         return (
           <li key={item.id} className="flex items-start gap-3 rounded-lg bg-white/[0.04] px-3 py-2.5">
             <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${TONES[tone]}`}>

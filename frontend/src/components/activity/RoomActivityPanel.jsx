@@ -3,7 +3,7 @@ import { Activity, X } from 'lucide-react'
 import { getActivity } from '../services/activityService'
 import ActivityList from './ActivityList.jsx'
 
-const REFRESH_MS = 5000 // new runs show up while the panel is open
+const REFRESH_MS = 5000 // new changes show up while the panel is open
 
 // Feature 13f: this room's activity feed, opened from the "Activity" button
 const RoomActivityPanel = ({ slug, onClose }) => {

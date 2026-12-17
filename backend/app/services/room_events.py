@@ -1,7 +1,11 @@
 """Activity feed (Feature 13f): record what happens in a room and list it.
 
-Recorded here (table room_events):
-    run               who ran which file, and how it ended (worker)
+Recorded here (table room_events), so the feed says who did what to the code:
+    edited            who changed which file. Typing in one file is one row that
+                      moves to the top while the person keeps going (room socket)
+    file_created      who added a file (room socket)
+    file_renamed      who renamed a file, from what to what (room socket)
+    file_deleted      who deleted a file (room socket)
     language          who switched the room's language, from what to what (room socket)
     version_saved     the owner saved a version (Feature 15)
     version_restored  the owner restored a version (Feature 15)
@@ -9,30 +13,36 @@ Read from existing tables, so nothing new is written for them:
     created           rooms.created_at
     joined            room_members.joined_at (only the first time someone joins)
 
+Runs are not recorded: who pressed Run says nothing about who wrote the code.
+Older "run" rows are left alone but never shown.
+
 Only people in a room (the owner and members) ever see its events.
 """
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.room import Room, RoomMember
-from app.models.room_event import RoomEvent
+from app.models.room_event import RoomEvent, utcnow
 from app.models.user import User
 
 log = logging.getLogger(__name__)
 
-RUN, LANGUAGE, VERSION_SAVED, VERSION_RESTORED = "run", "language", "version_saved", "version_restored"
+LANGUAGE, VERSION_SAVED, VERSION_RESTORED = "language", "version_saved", "version_restored"
+EDITED, FILE_CREATED, FILE_RENAMED, FILE_DELETED = "edited", "file_created", "file_renamed", "file_deleted"
 CREATED, JOINED = "created", "joined"
-KINDS = {RUN, LANGUAGE, VERSION_SAVED, VERSION_RESTORED}
+KINDS = {EDITED, FILE_CREATED, FILE_RENAMED, FILE_DELETED, LANGUAGE, VERSION_SAVED, VERSION_RESTORED}
+
+# typing in the same file within this long of the last time counts as one edit
+EDIT_SESSION = timedelta(minutes=15)
 
 MAX_EVENTS_PER_ROOM = 200  # older events are removed, so the table stays small
 MAX_FEED = 100
 MAX_FILE_NAME = 100
-MAX_MESSAGE = 160
 
 
 class RoomNotFound(Exception):
@@ -44,13 +54,10 @@ def clean_detail(kind: str, detail: dict) -> dict:
     def text(value, limit):
         return value[:limit] if isinstance(value, str) else None
 
-    if kind == RUN:
-        out = {
-            "file": text(detail.get("file"), MAX_FILE_NAME),
-            "language": text(detail.get("language"), 30),
-            "verdict": text(detail.get("verdict"), 30),
-            "message": text(detail.get("message"), MAX_MESSAGE),
-        }
+    if kind in (EDITED, FILE_CREATED, FILE_DELETED):
+        out = {"file": text(detail.get("file"), MAX_FILE_NAME)}
+    elif kind == FILE_RENAMED:
+        out = {"from": text(detail.get("from"), MAX_FILE_NAME), "to": text(detail.get("to"), MAX_FILE_NAME)}
     elif kind == LANGUAGE:
         out = {"from": text(detail.get("from"), 30), "to": text(detail.get("to"), 30)}
     else:  # version_saved, version_restored
@@ -78,11 +85,39 @@ async def record_event(db: AsyncSession, room_id: int, user_id: int, kind: str, 
         )
 
 
+async def record_edit(db: AsyncSession, room_id: int, user_id: int, file: str) -> None:
+    """"Dania edited main.py": if she already has a row for this file from the
+    last EDIT_SESSION, move it to now instead of adding another (the caller commits)."""
+    now = utcnow()
+    recent = (
+        await db.scalars(
+            select(RoomEvent)
+            .where(
+                RoomEvent.room_id == room_id,
+                RoomEvent.user_id == user_id,
+                RoomEvent.kind == EDITED,
+                RoomEvent.created_at >= now - EDIT_SESSION,
+            )
+            .order_by(RoomEvent.id.desc())
+            .limit(20)
+        )
+    ).all()
+    file = file[:MAX_FILE_NAME]
+    for event in recent:
+        if (event.detail or {}).get("file") == file:
+            event.created_at = now
+            return
+    await record_event(db, room_id, user_id, EDITED, {"file": file})
+
+
 async def record_event_safely(session_factory, room_id: int, user_id: int, kind: str, detail: dict) -> None:
-    """Record in its own session. A feed problem must never break a run or a room."""
+    """Record in its own session. A feed problem must never break a room."""
     try:
         async with session_factory() as db:
-            await record_event(db, room_id, user_id, kind, detail)
+            if kind == EDITED:
+                await record_edit(db, room_id, user_id, detail.get("file") or "")
+            else:
+                await record_event(db, room_id, user_id, kind, detail)
             await db.commit()
     except Exception:
         log.exception("could not record %s event for room %s", kind, room_id)
@@ -122,7 +157,7 @@ async def list_feed(db: AsyncSession, user: User, room_slug: str | None = None, 
         await db.execute(
             select(RoomEvent, User.name)
             .join(User, User.id == RoomEvent.user_id)
-            .where(RoomEvent.room_id.in_(ids))
+            .where(RoomEvent.room_id.in_(ids), RoomEvent.kind.in_(KINDS))  # old "run" rows stay hidden
             .order_by(RoomEvent.created_at.desc(), RoomEvent.id.desc())
             .limit(limit)
         )

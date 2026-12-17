@@ -617,7 +617,7 @@ const Dashboard = () => {
             </>
           )}
 
-          {/* Feature 13f: what happened in your rooms (runs, languages, versions, joins) */}
+          {/* Feature 13f: who changed what in your rooms (files, languages, versions, joins) */}
           {tab === 'activity' && <ActivityFeed onOpenRoom={(slug) => navigate(`/room/${slug}`)} />}
 
           {/* Feature 13c: change name, email and password */}

@@ -1,14 +1,14 @@
 """Feature 13f: the activity feed.
 
-Runs, language switches and version saves/restores are stored in room_events;
-"created the room" and "joined" come from rooms and room_members. Only people
-in a room see its events.
+Who changed which file (edited, added, renamed, deleted), language switches and
+version saves/restores are stored in room_events; "created the room" and
+"joined" come from rooms and room_members. Runs are not recorded. Only people in
+a room see its events.
 """
 import asyncio
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-import fakeredis
 import pytest
 from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app import models  # noqa: F401  (registers tables)
-from app.controllers import execution_controller, room_event_controller
+from app.controllers import room_event_controller
 from app.controllers.room_controller import router as room_router
 from app.core.database import Base, get_db
 from app.dependencies import get_current_user
@@ -24,11 +24,10 @@ from app.models.room import Room, RoomMember
 from app.models.room_activity import RoomActivity, utcnow
 from app.models.room_event import RoomEvent
 from app.models.user import User
-from app.services import room_events
+from app.services import edit_activity, room_events
 from app.services.collab_service import hub
 from app.services.room_doc import RoomDoc
 from app.services.room_expiration import cleanup_inactive_rooms
-from app.workers import execution_worker
 
 T0 = datetime(2026, 12, 1, 9, 0, 0)
 
@@ -64,7 +63,6 @@ async def setup():
     app = FastAPI()
     app.include_router(room_event_controller.router)
     app.include_router(room_router)
-    app.include_router(execution_controller.router)
     current = {"id": 1}
 
     async def override_db():
@@ -100,7 +98,7 @@ def test_feed_lists_every_kind_newest_first_with_room_names():
     async def run():
         engine, sessions, app, current = await setup()
         try:
-            await add_event(sessions, 1, 2, "run", {"file": "main.py", "language": "python", "verdict": "ok"}, 3)
+            await add_event(sessions, 1, 2, "edited", {"file": "main.py"}, 3)
             await add_event(sessions, 1, 1, "language", {"from": "python", "to": "java"}, 4)
             await add_event(sessions, 2, 1, "version_saved", {"version": 7}, 5)
             await add_event(sessions, 1, 1, "version_restored", {"version": 7}, 6)
@@ -113,7 +111,7 @@ def test_feed_lists_every_kind_newest_first_with_room_names():
                 ("version_restored", "Alpha", "Owner"),
                 ("version_saved", "Beta", "Owner"),
                 ("language", "Alpha", "Owner"),
-                ("run", "Alpha", "Member"),
+                ("edited", "Alpha", "Member"),
                 ("joined", "Alpha", "Member"),
                 ("created", "Beta", "Owner"),
                 ("created", "Alpha", "Owner"),
@@ -122,7 +120,7 @@ def test_feed_lists_every_kind_newest_first_with_room_names():
             assert first["user"]["isYou"] is True
             assert first["detail"] == {"version": 7}
             assert first["at"].startswith("2026-12-01T09:06:00")
-            assert feed["items"][3]["detail"] == {"file": "main.py", "language": "python", "verdict": "ok"}
+            assert feed["items"][3]["detail"] == {"file": "main.py"}
             assert feed["items"][3]["user"]["isYou"] is False
             # the room filter lists only rooms the user is in, by name
             assert feed["rooms"] == [{"slug": "alpha-room", "name": "Alpha"}, {"slug": "beta-room", "name": "Beta"}]
@@ -137,7 +135,7 @@ def test_members_see_their_rooms_only_and_outsiders_see_nothing():
         engine, sessions, app, current = await setup()
         try:
             await add_event(sessions, 2, 1, "version_saved", {"version": 1}, 3)  # Beta: member not in it
-            await add_event(sessions, 3, 3, "run", {"verdict": "ok"}, 4)  # Other: outsider's room
+            await add_event(sessions, 3, 3, "file_created", {"file": "a.py"}, 4)  # Other: outsider's room
 
             current["id"] = 2
             feed = (await get(app, "/api/activity")).json()
@@ -160,14 +158,14 @@ def test_room_filter_shows_one_room():
     async def run():
         engine, sessions, app, current = await setup()
         try:
-            await add_event(sessions, 1, 1, "run", {"verdict": "ok"}, 3)
-            await add_event(sessions, 2, 1, "run", {"verdict": "runtime_error"}, 4)
+            await add_event(sessions, 1, 1, "edited", {"file": "main.py"}, 3)
+            await add_event(sessions, 2, 1, "file_deleted", {"file": "old.py"}, 4)
             feed = (await get(app, "/api/activity?room=beta-room")).json()
             assert [(i["kind"], i["room"]["slug"]) for i in feed["items"]] == [
-                ("run", "beta-room"),
+                ("file_deleted", "beta-room"),
                 ("created", "beta-room"),
             ]
-            assert (await get(app, "/api/activity?limit=2")).json()["items"][0]["detail"]["verdict"] == "runtime_error"
+            assert (await get(app, "/api/activity?limit=2")).json()["items"][0]["detail"]["file"] == "old.py"
             assert len((await get(app, "/api/activity?limit=2")).json()["items"]) == 2
             assert (await get(app, "/api/activity?limit=0")).status_code == 422
         finally:
@@ -177,15 +175,16 @@ def test_room_filter_shows_one_room():
 
 
 def test_event_details_keep_only_short_known_fields():
-    detail = room_events.clean_detail(
-        "run",
-        {"file": "x" * 500, "verdict": "ok", "message": None, "sourceCode": "secret", "language": "python"},
-    )
-    assert detail == {"file": "x" * room_events.MAX_FILE_NAME, "verdict": "ok", "language": "python"}
+    detail = room_events.clean_detail("edited", {"file": "x" * 500, "content": "secret code"})
+    assert detail == {"file": "x" * room_events.MAX_FILE_NAME}
+    assert room_events.clean_detail("file_renamed", {"from": "a.py", "to": "b.py", "x": 1}) == {"from": "a.py", "to": "b.py"}
+    assert room_events.clean_detail("file_deleted", {"file": 7}) == {}
     assert room_events.clean_detail("language", {"from": "python", "to": "java", "x": 1}) == {"from": "python", "to": "java"}
     assert room_events.clean_detail("version_saved", {"version": "7; drop"}) == {}
     with pytest.raises(ValueError):
         asyncio.run(room_events.record_event(None, 1, 1, "chat", {}))
+    with pytest.raises(ValueError):  # runs are no longer recorded
+        asyncio.run(room_events.record_event(None, 1, 1, "run", {}))
 
 
 def test_only_the_newest_events_of_a_room_are_kept(monkeypatch):
@@ -237,77 +236,88 @@ def test_saving_and_restoring_a_version_go_into_the_feed():
     asyncio.run(run())
 
 
-class FakeQueue:
-    def __init__(self):
-        self.added = []
-
-    async def add(self, name, data, opts):
-        self.added.append((name, data, opts))
-
-
-def test_a_run_from_a_room_carries_the_room_to_the_worker(monkeypatch):
+def test_typing_in_one_file_is_one_row_that_moves_up():
     async def run():
         engine, sessions, app, current = await setup()
-        redis, queue = fakeredis.FakeAsyncRedis(decode_responses=True), FakeQueue()
-        monkeypatch.setattr(execution_controller, "get_redis", lambda: redis)
-        monkeypatch.setattr(execution_controller, "get_queue", lambda: queue)
-        body = {"language": "python", "sourceCode": "print(1)", "roomSlug": "alpha-room", "fileName": "main.py"}
         try:
-            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-                current["id"] = 2  # a member of Alpha
-                assert (await client.post("/api/jobs", json=body)).status_code == 202
-                current["id"] = 3  # not in Alpha: refused, nothing queued
-                assert (await client.post("/api/jobs", json=body)).status_code == 404
-                current["id"] = 1  # no room given: a plain run, as before
-                assert (await client.post("/api/jobs", json={"language": "python", "sourceCode": "1"})).status_code == 202
-            [(_, room_run, _), (_, plain_run, _)] = queue.added
-            assert room_run["roomId"] == 1 and room_run["fileName"] == "main.py" and room_run["userId"] == 2
-            assert "roomId" not in plain_run
+            for _ in range(3):  # three bursts of typing in main.py
+                await room_events.record_event_safely(sessions, 1, 2, "edited", {"file": "main.py"})
+            await room_events.record_event_safely(sessions, 1, 2, "edited", {"file": "utils.py"})
+            await room_events.record_event_safely(sessions, 1, 1, "edited", {"file": "main.py"})  # someone else
+            await room_events.record_event_safely(sessions, 1, 2, "edited", {"file": "main.py"})  # back to main.py
+            feed = (await get(app, "/api/activity?room=alpha-room")).json()["items"]
+            edits = [(i["user"]["name"], i["detail"]["file"]) for i in feed if i["kind"] == "edited"]
+            assert edits == [("Member", "main.py"), ("Owner", "main.py"), ("Member", "utils.py")]
+
+            # after a long break, the next edit is a new row
+            async with sessions() as db:
+                for event in (await db.scalars(select(RoomEvent))).all():
+                    event.created_at -= room_events.EDIT_SESSION + timedelta(minutes=1)
+                await db.commit()
+            await room_events.record_event_safely(sessions, 1, 2, "edited", {"file": "main.py"})
+            feed = (await get(app, "/api/activity?room=alpha-room")).json()["items"]
+            assert len([i for i in feed if i["kind"] == "edited"]) == 4
         finally:
             await engine.dispose()
 
     asyncio.run(run())
 
 
-def test_the_worker_records_how_the_run_ended(monkeypatch):
+def test_old_run_rows_are_not_shown():
     async def run():
         engine, sessions, app, current = await setup()
-        monkeypatch.setattr(execution_worker, "SessionLocal", sessions)
-        result = {"run": {"verdict": "memory_limit", "message": "Memory limit exceeded: more than 128 MB."}}
         try:
-            await execution_worker.record_run(
-                {"roomId": 1, "userId": 2, "language": "python", "fileName": "main.py"}, result
-            )
-            await execution_worker.record_run({"userId": 2, "language": "python"}, result)  # not from a room
+            async with sessions() as db:  # written by the old version of the worker
+                db.add(RoomEvent(room_id=1, user_id=2, kind="run", detail={"file": "main.py", "verdict": "ok"}))
+                await db.commit()
             feed = (await get(app, "/api/activity")).json()["items"]
-            runs = [i for i in feed if i["kind"] == "run"]
-            assert len(runs) == 1
-            assert runs[0]["user"]["name"] == "Member"
-            assert runs[0]["detail"] == {
-                "file": "main.py", "language": "python", "verdict": "memory_limit",
-                "message": "Memory limit exceeded: more than 128 MB.",
-            }
+            assert "run" not in {i["kind"] for i in feed}
         finally:
             await engine.dispose()
 
     asyncio.run(run())
 
 
-def test_a_broken_database_never_breaks_the_run(monkeypatch):
+def test_changes_from_the_room_socket_go_into_the_feed(monkeypatch):
+    async def run():
+        engine, sessions, app, current = await setup()
+        monkeypatch.setattr(edit_activity, "_last_written", {})
+        try:
+            changes = [("edited", "main.py"), ("file_created", "utils.py"),
+                       ("file_renamed", "utils.py", "helpers.py"), ("file_deleted", "old.py")]
+            await edit_activity.record_changes(sessions, 1, 2, changes, now=100.0)
+            # typing again a few seconds later writes nothing new
+            await edit_activity.record_changes(sessions, 1, 2, [("edited", "main.py")], now=105.0)
+            async with sessions() as db:
+                assert await db.scalar(select(func.count()).select_from(RoomEvent)) == 4
+            feed = (await get(app, "/api/activity?room=alpha-room")).json()["items"]
+            stored = sorted((i["kind"], tuple(sorted(i["detail"].items()))) for i in feed if i["kind"] not in ("joined", "created"))
+            assert stored == [
+                ("edited", (("file", "main.py"),)),
+                ("file_created", (("file", "utils.py"),)),
+                ("file_deleted", (("file", "old.py"),)),
+                ("file_renamed", (("from", "utils.py"), ("to", "helpers.py"))),
+            ]
+            assert {i["user"]["name"] for i in feed if i["kind"] == "edited"} == {"Member"}
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_a_broken_database_never_breaks_the_room():
     def broken_sessions():
         raise RuntimeError("database is down")
 
-    monkeypatch.setattr(execution_worker, "SessionLocal", broken_sessions)
-    asyncio.run(execution_worker.record_run(
-        {"roomId": 1, "userId": 2, "language": "python"}, {"run": {"verdict": "ok"}}
-    ))  # logs the problem, raises nothing
+    asyncio.run(room_events.record_event_safely(broken_sessions, 1, 2, "edited", {"file": "main.py"}))
+    # logs the problem, raises nothing
 
 
 def test_an_expired_room_loses_its_events():
     async def run():
         engine, sessions, app, current = await setup()
         try:
-            await add_event(sessions, 1, 1, "run", {"verdict": "ok"}, 3)
+            await add_event(sessions, 1, 1, "edited", {"file": "main.py"}, 3)
             async with sessions() as db:
                 db.add(RoomActivity(room_id=1, last_active_at=utcnow() - timedelta(days=120)))
                 await db.commit()
@@ -318,3 +328,37 @@ def test_an_expired_room_loses_its_events():
             await engine.dispose()
 
     asyncio.run(run())
+
+
+def test_the_room_document_says_which_files_a_person_changed():
+    from pycrdt import Doc, Map, Text
+
+    server = RoomDoc()
+    server.seed("python", "print(1)")
+    client = Doc()
+    client.apply_update(server.full_state())
+    files, main = client.get("workspaceFiles", type=Map), client.get("text", type=Text)
+
+    def send():
+        return server.apply_tracked(client.get_update(server.doc.get_state()))[1]
+
+    main.insert(0, "# hi\n")
+    assert send() == [("edited", "main.py")]
+    with client.transaction():  # a new file with code in it is "added", not also "edited"
+        files["f1"] = Map({"name": "a.py", "folderId": None, "content": Text("x = 1")})
+    assert send() == [("file_created", "a.py")]
+    files["f1"]["content"].insert(0, "y = 2\n")
+    assert send() == [("edited", "a.py")]
+    files["f1"]["name"] = "b.py"
+    assert send() == [("file_renamed", "a.py", "b.py")]
+    files["f1"]["folderId"] = "some-folder"  # moving a file is not reported
+    assert send() == []
+    del files["f1"]
+    assert send() == [("file_deleted", "b.py")]
+    assert server.apply_tracked(client.get_update())[1] == []  # a repeat changes nothing
+
+    # loading a saved room or restoring a version is not anyone's edit
+    loaded = RoomDoc()
+    loaded.apply(server.full_state())
+    server.set_language("java", None)
+    assert loaded._changes is None and server._changes is None

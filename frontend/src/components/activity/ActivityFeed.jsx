@@ -37,8 +37,8 @@ const ActivityFeed = ({ onOpenRoom }) => {
         <div>
           <h1 className="text-2xl font-bold">Recent Activity</h1>
           <p className="mt-1 text-sm text-gray-400">
-            What happened in the rooms you own or joined: runs, language changes, saved and restored
-            versions, and who joined.
+            Who changed what in the rooms you own or joined: edited, added, renamed and deleted files,
+            language changes, saved and restored versions, and who joined.
           </p>
         </div>
         <div className="flex items-center gap-2">

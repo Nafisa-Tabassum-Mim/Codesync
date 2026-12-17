@@ -62,9 +62,9 @@ export function useRunJob({ onFinished } = {}) {
 
   // errors from submitting (429 quota, 400 bad input...) are thrown to the caller
   const run = useCallback(
-    async (language, sourceCode, stdin, where) => {
+    async (language, sourceCode, stdin) => {
       activeIdRef.current = null // forget any older job
-      const created = await submitRun(language, sourceCode, stdin, where)
+      const created = await submitRun(language, sourceCode, stdin)
       activeIdRef.current = created.jobId
       setJob(created)
       waitUntilDone(created.jobId)
