@@ -152,9 +152,12 @@ const Myroom = () => {
   const [settings, setSettings] = useState(loadSettings)
   const [showInfo, setShowInfo] = useState(false)
   // connection state reported by the editor's WebSocket
+  // live.sendJson(obj) and live.subscribe(fn) are the shared room socket (Step 0)
   const [live, setLive] = useState({
     status: 'connecting',
     presence: { count: 0, users: [] },
+    sendJson: null,
+    subscribe: null,
   })
 
   useEffect(() => {

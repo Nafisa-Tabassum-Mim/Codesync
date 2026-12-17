@@ -86,10 +86,8 @@ const CodeEditor = ({
     [initialLanguage],
   )
 
-  const { ydoc, awarenessRef, status, presence, sendOutput, sendLanguage } = useRoomSocket(
-    roomSlug,
-    { onOutput, seed },
-  )
+  const { ydoc, awarenessRef, status, presence, sendOutput, sendLanguage, sendJson, subscribe } =
+    useRoomSocket(roomSlug, { onOutput, seed })
   const selectedFile = getWorkspaceFile(ydoc, selectedFileId)
   const activeFileId = selectedFile ? selectedFileId : null
   const selectedText = activeFileId
@@ -142,10 +140,11 @@ const CodeEditor = ({
     [],
   )
 
-  // tell the page who is connected (the header shows it)
+  // tell the page who is connected (the header shows it), and hand it the
+  // shared socket so room features (chat, voice) can send and listen
   useEffect(() => {
-    onLive?.({ status, presence })
-  }, [status, presence, onLive])
+    onLive?.({ status, presence, sendJson, subscribe })
+  }, [status, presence, sendJson, subscribe, onLive])
 
   const handleResult = (r) => {
     setResult({ ...r, by: null })
