@@ -11,6 +11,7 @@ import {
   LogOut,
   Plus,
   Search,
+  Settings,
   Share2,
   Trash2,
   Users,
@@ -30,6 +31,7 @@ import ActivityFeed from '../activity/ActivityFeed'
 import { getActivity } from '../services/activityService'
 import RecentlyJoinedRooms from './RecentlyJoinedRooms'
 import RoomInfoPanel from './RoomInfoPanel'
+import SettingsTab from '../settings/SettingsTab'
 
 const LANGUAGES = ['python', 'javascript', 'typescript', 'java']
 
@@ -45,6 +47,7 @@ const TABS = [
   { id: 'my-rooms', label: 'My Rooms', icon: FolderOpen },
   { id: 'shared', label: 'Shared with me', icon: Users },
   { id: 'activity', label: 'Recent Activity', icon: Clock },
+  { id: 'settings', label: 'Settings', icon: Settings }, // Feature 13c
 ]
 
 function timeAgo(iso) {
@@ -616,6 +619,9 @@ const Dashboard = () => {
 
           {/* Feature 13f: what happened in your rooms (runs, languages, versions, joins) */}
           {tab === 'activity' && <ActivityFeed onOpenRoom={(slug) => navigate(`/room/${slug}`)} />}
+
+          {/* Feature 13c: change name, email and password */}
+          {tab === 'settings' && <SettingsTab />}
         </main>
 
         {/* right column: only on the Dashboard tab; the other tabs use the full width */}
