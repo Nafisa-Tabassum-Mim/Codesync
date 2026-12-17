@@ -8,16 +8,12 @@ const line = (i) => {
   return `${who} ${action}${result ? ` · ${result}` : ''}`
 }
 
-test('runs say which file and how they ended', () => {
-  assert.equal(line(item('run', { file: 'main.py', verdict: 'ok' })), 'Nafisa ran main.py · finished')
-  assert.equal(line(item('run', { file: 'Main.java', verdict: 'runtime_error' })), 'Nafisa ran Main.java · ended with an error')
-  assert.equal(
-    line(item('run', { file: 'main.py', verdict: 'memory_limit', message: 'Memory limit exceeded: more than 128 MB.' })),
-    'Nafisa ran main.py · Memory limit exceeded: more than 128 MB.',
-  )
-  assert.equal(line(item('run', { verdict: 'cancelled' })), 'Nafisa ran the code · was stopped')
-  assert.equal(describeActivity(item('run', { verdict: 'ok' })).tone, 'ok')
-  assert.equal(describeActivity(item('run', { verdict: 'time_limit' })).tone, 'warn')
+test('file changes say who changed which file', () => {
+  assert.equal(line(item('edited', { file: 'main.py' })), 'Nafisa edited main.py')
+  assert.equal(line(item('file_created', { file: 'utils.py' })), 'Nafisa added the file utils.py')
+  assert.equal(line(item('file_renamed', { from: 'a.py', to: 'b.py' })), 'Nafisa renamed a.py to b.py')
+  assert.equal(line(item('file_deleted', { file: 'old.py' })), 'Nafisa deleted the file old.py')
+  assert.equal(describeActivity(item('file_deleted', { file: 'old.py' })).tone, 'error')
 })
 
 test('language, versions, joins and new rooms', () => {
@@ -29,7 +25,7 @@ test('language, versions, joins and new rooms', () => {
 })
 
 test('your own actions say "You"', () => {
-  assert.equal(line(item('run', { file: 'main.py', verdict: 'ok' }, { name: 'Dania', isYou: true })), 'You ran main.py · finished')
+  assert.equal(line(item('edited', { file: 'main.py' }, { name: 'Dania', isYou: true })), 'You edited main.py')
 })
 
 test('times read as how long ago', () => {

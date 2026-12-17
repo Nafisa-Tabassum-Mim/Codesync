@@ -50,8 +50,6 @@ const Output = ({
   isOffline = false,
   codeChars = 0,
   runRef,
-  roomSlug,
-  fileName,
 }) => {
   const [stdin, setStdin] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -92,7 +90,7 @@ const Output = ({
     }
     try {
       setSubmitting(true)
-      await run(language, sourceCode, stdin, { roomSlug, fileName }) // Feature 13f: for the activity feed
+      await run(language, sourceCode, stdin)
     } catch (error) {
       console.log(error)
       const limit = readRunLimit(error)

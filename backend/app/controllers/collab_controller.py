@@ -5,7 +5,7 @@ from fastapi import APIRouter, WebSocket
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.services import auth_service, collab_service, room_events
+from app.services import auth_service, collab_service, edit_activity, room_events
 from app.services.collab_service import Client, hub
 from app.services.room_doc import EMPTY_UPDATE, InvalidUpdate
 from app.services.room_lifecycle import touch_room_activity
@@ -94,12 +94,15 @@ async def room_socket(websocket: WebSocket, slug: str):
                     await websocket.close(code=1009)
                     break
                 try:
-                    news = doc.apply(data)
+                    news, changes = doc.apply_tracked(data)
                 except InvalidUpdate:
                     continue
                 if news != EMPTY_UPDATE:  # duplicates are not re-broadcast
                     hub.mark_dirty(slug)
                     await hub.broadcast_bytes(slug, news, exclude=client)
+                    # Feature 13f: who changed which file goes into the activity feed
+                    if changes:
+                        await edit_activity.record_changes(SessionLocal, room.id, client.user_id, changes)
                 continue
 
             # ---- text frame: JSON control messages
