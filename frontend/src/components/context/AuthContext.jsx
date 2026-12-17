@@ -34,7 +34,8 @@ export const AuthProvider = ({ children }) => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, register, login, logout }}>
+    // updateUser: the Settings tab (Feature 13c) changed the name or email
+    <AuthContext.Provider value={{ user, loading, register, login, logout, updateUser: setUser }}>
       {children}
     </AuthContext.Provider>
   )
