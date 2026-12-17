@@ -6,6 +6,7 @@ import {
   AI_MAX_CODE_CHARS,
   aiErrorText,
   canExplain,
+  inlinePieces,
   outputForAi,
   readAiLimit,
   splitAnswer,
@@ -118,7 +119,19 @@ const AiExplain = ({ roomSlug, language, editorRef, result, isActive, isOffline 
                 </pre>
               ) : (
                 <p key={i} className="whitespace-pre-wrap leading-relaxed">
-                  {piece.value}
+                  {inlinePieces(piece.value).map((part, j) =>
+                    part.type === 'bold' ? (
+                      <strong key={j} className="font-semibold text-white">
+                        {part.value}
+                      </strong>
+                    ) : part.type === 'code' ? (
+                      <code key={j} className="rounded bg-black/40 px-1 font-mono text-xs text-emerald-200">
+                        {part.value}
+                      </code>
+                    ) : (
+                      part.value
+                    ),
+                  )}
                 </p>
               ),
             )}

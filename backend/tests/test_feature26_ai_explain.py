@@ -171,6 +171,7 @@ def test_member_gets_an_explanation_and_groq_gets_a_proper_request():
         body = json.loads(sent.content)
         assert body["model"] == settings.GROQ_MODEL
         assert body["max_tokens"] == ai.MAX_TOKENS
+        assert body["reasoning_effort"] == "low"  # the default model is a reasoning model
         assert "NameError" in body["messages"][1]["content"]
 
         saved = await rows(sessions)
@@ -387,3 +388,21 @@ def test_deleting_the_room_deletes_its_ai_rows():
         assert left == 0
 
     run_with(fake, test)
+
+
+def test_line_numbers_copied_into_the_fix_are_removed():
+    answer = "Line 2 is wrong.\n```python\n2 | print(\"Hello, \" + name)\n 10 |     x = 1\n```\nKeep 2 | here."
+    cleaned = ai.clean_answer(answer)
+    assert "```python\nprint(\"Hello, \" + name)\n    x = 1\n```" in cleaned
+    assert cleaned.endswith("Keep 2 | here.")  # text outside code blocks is left alone
+
+
+def test_other_models_get_no_reasoning_setting():
+    fake = FakeGroq()
+
+    async def test(sessions, app, current):
+        assert (await ask(app)).status_code == 200
+        assert "reasoning_effort" not in json.loads(fake.requests[0].content)
+
+    with patch.object(settings, "GROQ_MODEL", "llama-3.1-8b-instant"):
+        run_with(fake, test)
