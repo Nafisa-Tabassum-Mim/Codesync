@@ -11,6 +11,7 @@ export function getWorkspaceFolders(ydoc) {
 function cleanName(value) {
   const name = String(value ?? '').trim()
   if (!name || name.length > 100 || name === '.' || name === '..' ||
+    // eslint-disable-next-line no-control-regex -- block invisible characters in names
     /[\\/:*?"<>|\x00-\x1f]/.test(name) || name.endsWith('.')) {
     throw new Error('Enter a valid folder name (maximum 100 characters).')
   }

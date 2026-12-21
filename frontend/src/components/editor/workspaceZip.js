@@ -15,6 +15,7 @@ function crc32(bytes) {
 
 function validName(value) {
   if (typeof value !== 'string' || !value.trim() || value.length > 100 ||
+    // eslint-disable-next-line no-control-regex -- block invisible characters in names
     value === '.' || value === '..' || /[\\/:*?"<>|\x00-\x1f]/.test(value) ||
     value.endsWith('.') || value.endsWith(' ')) {
     throw new Error('A file or folder has an invalid name. Rename it before exporting.')

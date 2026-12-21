@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast, ToastContainer } from 'react-toastify'
-import { Code2, History, Info, Settings, Share2 } from 'lucide-react'
+import { Activity, Code2, History, Info, Settings, Share2 } from 'lucide-react'
 import CodeEditor from '../editor/CodeEditor'
 import VoiceChat from '../editor/VoiceChat.jsx'
 import VersionHistory from '../editor/VersionHistory'
+import RoomActivityPanel from '../activity/RoomActivityPanel'
 import { THEMES } from '../editor/constants.js'
 import { copyText, inviteUrl, joinRoom } from '../services/roomService'
 import RoomInfoPanel from './RoomInfoPanel'
@@ -12,16 +13,21 @@ import RoomInfoPanel from './RoomInfoPanel'
 const AVATAR_COLORS = ['bg-orange-400', 'bg-sky-400', 'bg-amber-300', 'bg-blue-400']
 const DEFAULT_SETTINGS = { theme: 'codesync-dark', fontSize: 14 }
 
+// connection status from useRoomSocket (Feature 9 adds online, reconnecting, offline)
 const DOT = {
   live: 'bg-emerald-400',
+  online: 'bg-sky-400',
   connecting: 'bg-yellow-400',
+  reconnecting: 'bg-yellow-400',
   denied: 'bg-red-500',
   offline: 'bg-gray-500',
 }
 const STATUS_TEXT = {
+  online: 'Online, syncing...',
   connecting: 'Connecting...',
+  reconnecting: 'Reconnecting...',
   denied: 'No access',
-  offline: 'Offline',
+  offline: 'Offline · edits saved on this device',
 }
 
 function loadSettings() {
@@ -142,14 +148,18 @@ const Myroom = () => {
   const { slug } = useParams()
   const [room, setRoom] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [activityOpen, setActivityOpen] = useState(false) // Feature 13f
   const [status, setStatus] = useState('loading') // loading | ready | missing | error
   const [settings, setSettings] = useState(loadSettings)
   const [showInfo, setShowInfo] = useState(false)
   const [voiceSocket, setVoiceSocket] = useState(null)
   // connection state reported by the editor's WebSocket
+  // live.sendJson(obj) and live.subscribe(fn) are the shared room socket (Step 0)
   const [live, setLive] = useState({
     status: 'connecting',
     presence: { count: 0, users: [] },
+    sendJson: null,
+    subscribe: null,
   })
 
   useEffect(() => {
@@ -239,7 +249,7 @@ const Myroom = () => {
           <span className="flex items-center gap-2 text-sm">
             <span className={`h-2.5 w-2.5 rounded-full ${DOT[live.status] ?? DOT.connecting}`} />
             {isLive ? (
-              <span className="text-emerald-300">{live.presence.count} online</span>
+              <span className="text-emerald-300">Synced · {live.presence.count} online</span>
             ) : (
               <span className="text-gray-400">{STATUS_TEXT[live.status]}</span>
             )}
@@ -249,6 +259,14 @@ const Myroom = () => {
         <div className="flex items-center gap-3">
           <Avatars users={avatarNames} />
           <VoiceChat status={live.status} socket={voiceSocket} />
+          <button
+            type="button"
+            onClick={() => setActivityOpen(true)}
+            title="What happened in this room"
+            className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-gray-200 hover:border-orange-400/50 hover:text-orange-200"
+          >
+            <Activity size={16} /> Activity
+          </button>
           <button
             type="button"
             onClick={() => setHistoryOpen(true)}
@@ -286,6 +304,7 @@ const Myroom = () => {
         isOwner={room.is_owner}
       />
 
+      {activityOpen && <RoomActivityPanel slug={slug} onClose={() => setActivityOpen(false)} />}
       {historyOpen && (
         <VersionHistory
           roomId={room.id}

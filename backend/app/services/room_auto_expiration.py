@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 def expiration_enabled():
-    return os.environ.get("CODESYNC_AUTO_ROOM_EXPIRATION", "0") == "1"
+    return os.environ.get("CODESYNC_AUTO_ROOM_EXPIRATION", "1") == "1"
 
 
 async def check_expired_rooms(apply=False, session_factory=None, loaded_slugs=None):

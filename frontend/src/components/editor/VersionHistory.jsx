@@ -23,6 +23,7 @@ export default function VersionHistory({ roomId, isOwner, onClose }) {
   }, [roomId])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load the list when the panel opens
     refresh()
   }, [refresh])
 

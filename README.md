@@ -88,6 +88,20 @@ MAX_ACTIVE_JOBS_PER_USER=2    # queued + running jobs per user
 
 Run the backend tests from the `backend` folder with `python -m pytest`. They need neither Redis nor Docker.
 
+### AI help: Explain this error (optional)
+
+When a run fails, the output panel shows **Explain this error**. The backend sends the code and the output to Groq's free API and shows the answer only to the person who asked. To switch it on, create a free key at https://console.groq.com/keys and add it to `backend/.env`:
+
+```text
+GROQ_API_KEY=your-key-here
+GROQ_MODEL=openai/gpt-oss-120b      # optional
+AI_EXPLAIN_PER_USER=5                # requests per user...
+AI_EXPLAIN_WINDOW_MIN=10             # ...in this many minutes
+AI_EXPLAIN_DAILY_LIMIT=200           # requests for the whole server in 24 hours
+```
+
+Restart the backend after changing `.env`. Without a key the button still shows and says AI help is not set up; nothing else changes. The code and output are sent to Groq and are not stored by CodeSync. The tests use a fake Groq server and need no key.
+
 The backend listens on `http://localhost:8000`, which is the API address configured by the frontend in `frontend/src/api.js`.
 
 ## Project structure
