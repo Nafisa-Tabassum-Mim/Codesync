@@ -1,0 +1,11 @@
+.codesync-comment-glyph {
+  width: 11px !important;
+  height: 11px !important;
+  border-radius: 50%;
+  background: #fb923c;
+  margin: 8px 0 0 6px;
+  cursor: pointer;
+}
+.codesync-comment-glyph:hover {
+  background: #fed7aa;
+}

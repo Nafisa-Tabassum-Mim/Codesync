@@ -10,6 +10,7 @@ import FileExplorer from './FileExplorer.jsx'
 import { getFileLanguage, getWorkspaceFile, getWorkspaceFileText, getWorkspaceFiles } from './workspaceFiles.js'
 import Output from './Output.jsx'
 import { useRoomSocket } from './useRoomSocket.js'
+import LineComments from './LineComments.jsx'
 
 // custom dark theme: navy background, light-orange and blue syntax colors
 const defineThemes = (monaco) => {
@@ -52,6 +53,8 @@ const CodeEditor = ({
   theme = 'codesync-dark',
   fontSize = 14,
   onLive,
+  onVoiceSocket,
+  isOwner = false,
 }) => {
   const editorRef = useRef(null)
   const monacoRef = useRef(null)
@@ -65,6 +68,7 @@ const CodeEditor = ({
   const [, setFileRevision] = useState(0)
   const [result, setResult] = useState(null)
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
+  const [commentEditor, setCommentEditor] = useState(null)
 
   const onOutput = useCallback((msg) => {
     setResult({ text: msg.output, isError: msg.isError, by: msg.user })
@@ -75,7 +79,7 @@ const CodeEditor = ({
     [initialLanguage],
   )
 
-  const { ydoc, awarenessRef, status, presence, sendOutput, sendLanguage } = useRoomSocket(
+  const { ydoc, awarenessRef, status, presence, sendOutput, sendLanguage, subscribeRoomEvent, sendRoomEvent } = useRoomSocket(
     roomSlug,
     { onOutput, seed },
   )
@@ -101,6 +105,7 @@ const CodeEditor = ({
   }, [activeFileId, awarenessRef, status])
 
   const handleSelectFile = (id) => {
+    setCommentEditor(null)
     setSelectedFileId(id)
     setResult(null)
   }
@@ -134,6 +139,11 @@ const CodeEditor = ({
     onLive?.({ status, presence })
   }, [status, presence, onLive])
 
+  useEffect(() => {
+    onVoiceSocket?.({ sendRoomEvent, subscribeRoomEvent })
+    return () => onVoiceSocket?.(null)
+  }, [onVoiceSocket, sendRoomEvent, subscribeRoomEvent])
+
   const handleResult = (r) => {
     setResult({ ...r, by: null })
     // others in the room see a limit message (e.g. memory limit) as the last output line
@@ -148,6 +158,7 @@ const CodeEditor = ({
     cursorListener.current?.dispose()
     monacoRef.current = monaco
     editorRef.current = editor
+    setCommentEditor({ editor, monaco })
     const model = editor.getModel()
     monaco.editor.setModelLanguage(model, editorLanguage)
 
@@ -239,7 +250,7 @@ const CodeEditor = ({
           </div>
         </div>
 
-        <div className="min-h-0 flex-1">
+        <div className="relative min-h-0 flex-1">
           <Editor
             key={activeFileId ?? 'main'}
             height="100%"
@@ -249,6 +260,9 @@ const CodeEditor = ({
             onMount={onMount}
             options={options}
           />
+          <LineComments roomSlug={roomSlug} fileId={activeFileId ?? 'main'} ydoc={ydoc}
+            ytext={selectedText} editorHandle={commentEditor} subscribe={subscribeRoomEvent}
+            online={status === 'live'} isOwner={isOwner} />
         </div>
 
         {/* status bar */}

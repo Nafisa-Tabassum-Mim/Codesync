@@ -6,6 +6,7 @@ import {
   removeAwarenessStates,
 } from 'y-protocols/awareness'
 import * as Y from 'yjs'
+import { createRoomEventBus } from './roomSocketEvents.js'
 
 const RETRY_MS = 2000
 const DENIED_CODES = [4401, 4403, 4404, 4409]
@@ -36,6 +37,7 @@ export function cursorCss(clientId, user) {
 
 export function useRoomSocket(slug, { onOutput, seed } = {}) {
   const ydoc = useMemo(() => new Y.Doc(), [slug]) // eslint-disable-line react-hooks/exhaustive-deps
+  const roomEvents = useMemo(() => createRoomEventBus(), [slug])
   const socketRef = useRef(null)
   const awarenessRef = useRef(null) // read by the editor when it mounts
   const onOutputRef = useRef(onOutput)
@@ -119,6 +121,8 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
           return
         }
 
+        if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return
+        roomEvents.emit(msg)
         if (msg.type === 'init') {
           const key = `codesync-room-generation-${slug}`
           try {
@@ -129,7 +133,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
               return
             }
             if (msg.generation) sessionStorage.setItem(key, msg.generation)
-          } catch {}
+          } catch { console.debug('Unable to save room generation') }
           ws.send(Y.encodeStateAsUpdate(ydoc))
           // the server tells us our own name and color for our cursor label
           if (msg.you) {
@@ -161,7 +165,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
           if (gone.length) removeAwarenessStates(awareness, gone, REMOTE)
         } else if (msg.type === 'version_restored') {
           if (msg.generation) {
-            try { sessionStorage.setItem(`codesync-room-generation-${slug}`, msg.generation) } catch {}
+            try { sessionStorage.setItem(`codesync-room-generation-${slug}`, msg.generation) } catch { console.debug('Unable to save room generation') }
           }
           window.location.reload()
           return
@@ -197,7 +201,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       socketRef.current?.close()
       socketRef.current = null
     }
-  }, [slug, ydoc])
+  }, [slug, ydoc, roomEvents])
 
   const sendJson = useCallback((obj) => {
     const ws = socketRef.current
@@ -215,5 +219,5 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     [sendJson],
   )
 
-  return { ydoc, awarenessRef, status, presence, sendOutput, sendLanguage }
+  return { ydoc, awarenessRef, status, presence, sendOutput, sendLanguage, subscribeRoomEvent: roomEvents.subscribe, sendRoomEvent: sendJson }
 }
