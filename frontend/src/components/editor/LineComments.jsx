@@ -1,18 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MessageCircle, X } from 'lucide-react'
 import { createLineAnchor, getCommentLine } from './commentAnchors.js'
+import {
+  addLineComment, deleteLineComment, getLineComments, replyToLineComment, setLineCommentResolved,
+} from '../services/roomCommentsService.js'
 import './LineComments.css'
 
 const MAX_TEXT = 1000
-
-async function requestComments(url, options) {
-  const response = await fetch(url, { credentials: 'same-origin', ...options })
-  if (response.ok) return response.status === 204 ? null : response.json()
-  let message = `Request failed (${response.status})`
-  const data = await response.json().catch(() => null)
-  if (typeof data?.detail === 'string') message = data.detail
-  throw new Error(message)
-}
 
 export default function LineComments({ roomSlug, fileId, ydoc, ytext, editorHandle, subscribe, online, isOwner }) {
   const [threads, setThreads] = useState([])
@@ -27,19 +21,18 @@ export default function LineComments({ roomSlug, fileId, ydoc, ytext, editorHand
   const [userId, setUserId] = useState(null)
   const contextLine = useRef(null)
   const { editor, monaco } = editorHandle ?? {}
-  const base = `/api/rooms/${encodeURIComponent(roomSlug)}/comments`
   const canPost = online && !busy
 
   const load = useCallback(async () => {
     if (!roomSlug || !fileId || !online) return
     try {
-      const items = await requestComments(`${base}?file_id=${encodeURIComponent(fileId)}`)
+      const items = await getLineComments(roomSlug, fileId)
       setThreads(items)
       setError('')
     } catch (err) {
       setError(err.message)
     }
-  }, [roomSlug, fileId, online, base])
+  }, [roomSlug, fileId, online])
 
   useEffect(() => {
     const task = setTimeout(() => { void load() }, 0)
@@ -145,10 +138,8 @@ export default function LineComments({ roomSlug, fileId, ydoc, ytext, editorHand
     if (text.length > MAX_TEXT) { setError('Line text is too long'); return }
     const anchor = createLineAnchor(ydoc, ytext, model.getOffsetAt({ lineNumber: draftLine, column: 1 }))
     submit(async () => {
-      const created = await requestComments(base, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ file_id: fileId, line: draftLine, anchor, line_text: text, text: draft.trim() }),
+      const created = await addLineComment(roomSlug, {
+        file_id: fileId, line: draftLine, anchor, line_text: text, text: draft.trim(),
       })
       setDraft('')
       setDraftLine(null)
@@ -161,24 +152,18 @@ export default function LineComments({ roomSlug, fileId, ydoc, ytext, editorHand
     const text = (replies[rootId] ?? '').trim()
     if (!text) return
     submit(async () => {
-      await requestComments(`${base}/${rootId}/replies`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-      })
+      await replyToLineComment(roomSlug, rootId, text)
       setReplies((value) => ({ ...value, [rootId]: '' }))
     })
   }
 
   function resolveComment(item) {
-    submit(() => requestComments(`${base}/${item.id}/resolved`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ resolved: !item.resolved }),
-    }))
+    submit(() => setLineCommentResolved(roomSlug, item.id, !item.resolved))
   }
 
   function deleteComment(item) {
     if (!window.confirm('Delete this comment?')) return
-    submit(() => requestComments(`${base}/${item.id}`, { method: 'DELETE' }))
+    submit(() => deleteLineComment(roomSlug, item.id))
   }
 
   return (

@@ -14,6 +14,7 @@ from app.core.database import Base, enable_sqlite_foreign_keys
 from app.models.ai_explanation import AiExplanation
 from app.models.room import Room, RoomMember
 from app.models.room_activity import RoomActivity
+from app.models.room_comment import RoomComment
 from app.models.room_event import RoomEvent
 from app.models.room_generation import RoomGeneration
 from app.models.room_note import RoomNote
@@ -22,7 +23,7 @@ from app.models.room_version import RoomVersion
 from app.models.user import User
 from app.services import room_service
 
-CHILDREN = [RoomMember, RoomEvent, RoomActivity, RoomSnapshot, RoomVersion, RoomNote, RoomGeneration, AiExplanation]
+CHILDREN = [RoomMember, RoomEvent, RoomActivity, RoomSnapshot, RoomVersion, RoomNote, RoomGeneration, AiExplanation, RoomComment]
 
 
 async def make_db():
@@ -48,6 +49,7 @@ async def make_db():
             RoomNote(room_id=1, description="notes"),
             RoomGeneration(room_id=1, generation="g1"),
             AiExplanation(room_id=1, user_id=2, language="python", status="ok"),
+            RoomComment(room_id=1, file_id="main", line=1, anchor="a", line_text="x", author_id=2, text="hi"),
         ])
         await db.commit()
     return engine, sessions
