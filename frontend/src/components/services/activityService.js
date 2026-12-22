@@ -8,3 +8,11 @@ export const getActivity = ({ room, limit } = {}) => {
   const query = params.toString()
   return request(`/activity${query ? `?${query}` : ''}`)
 }
+
+export const getMemberActivity = ({ room, limitPerMember } = {}) => {
+  const params = new URLSearchParams()
+  if (room) params.set('room', room)
+  if (limitPerMember) params.set('limit_per_member', String(limitPerMember))
+  const query = params.toString()
+  return request(`/activity/members${query ? `?${query}` : ''}`)
+}

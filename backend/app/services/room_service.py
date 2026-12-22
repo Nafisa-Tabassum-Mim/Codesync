@@ -5,10 +5,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.room import Room, RoomMember
+from app.models.room_access import RoomRole
 from app.services.room_lifecycle import touch_room_activity
 from app.models.user import User
 from app.schemas.room import CreateRoomRequest
-from app.services import room_notes_service
+from app.services import access_service, member_service, room_notes_service
 
 MAX_ROOMS_PER_USER = 20
 
@@ -18,6 +19,10 @@ class RoomNotFound(Exception):
 
 
 class RoomLimitReached(Exception):
+    pass
+
+
+class RoomRemoved(Exception):
     pass
 
 
@@ -68,6 +73,8 @@ async def create_room(db: AsyncSession, user: User, data: CreateRoomRequest) -> 
 
     if data.description:
         await room_notes_service.save_room_description(db, room.id, data.description)
+
+    await access_service.ensure_access(db, room.id)
 
     return _room_dict(
         room,
@@ -132,7 +139,14 @@ async def delete_room(db: AsyncSession, user: User, room_id: int) -> None:
     await db.commit()
 
 
-async def join_room(db: AsyncSession, user: User, slug: str) -> dict:
+async def join_room(
+    db: AsyncSession,
+    user: User,
+    slug: str,
+    *,
+    invite: str | None = None,
+    password: str | None = None,
+) -> dict:
     user_id = user.id
     result = await db.execute(
         select(Room, User.name)
@@ -144,25 +158,25 @@ async def join_room(db: AsyncSession, user: User, slug: str) -> dict:
         raise RoomNotFound()
 
     room, owner_name = row
+    role, is_new = await access_service.admit(
+        db, room, user, invite=invite, password=password
+    )
+
     info = _room_dict(
         room,
         owner_name=owner_name,
         is_owner=room.owner_id == user_id,
         member_count=1,
     )
+    info["role"] = role
 
-    if not info["is_owner"]:
-        existing = await db.scalar(
-            select(RoomMember.id).where(
-                RoomMember.room_id == info["id"], RoomMember.user_id == user_id
-            )
-        )
-        if existing is None:
-            db.add(RoomMember(room_id=info["id"], user_id=user_id))
-            try:
-                await db.commit()
-            except IntegrityError:  # joined twice at the same moment
-                await db.rollback()
+    if is_new:
+        db.add(RoomMember(room_id=info["id"], user_id=user_id))
+        db.add(RoomRole(room_id=info["id"], user_id=user_id, role=role))
+        try:
+            await db.commit()
+        except IntegrityError:  # joined twice at the same moment
+            await db.rollback()
 
     counts = await _member_counts(db, [info["id"]])
     descriptions = await room_notes_service.get_descriptions_map(db, [info["id"]])

@@ -1,13 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { toast, ToastContainer } from 'react-toastify'
-import { Activity, Code2, History, Info, Settings, Share2 } from 'lucide-react'
+import { Activity, Bookmark, Code2, Eye, History, Info, KeyRound, Lock, Mail, MessageSquare, RefreshCw, Settings, Share2, ShieldCheck } from 'lucide-react'
 import CodeEditor from '../editor/CodeEditor'
 import VersionHistory from '../editor/VersionHistory'
 import RoomActivityPanel from '../activity/RoomActivityPanel'
+import SnippetsPanel from '../snippets/SnippetsPanel'
+import ChatPanel from '../chat/ChatPanel'
+import { useAuth } from '../context/AuthContext'
 import { THEMES } from '../editor/constants.js'
 import { copyText, inviteUrl, joinRoom } from '../services/roomService'
+import { getRoomAccess } from '../services/accessService'
 import RoomInfoPanel from './RoomInfoPanel'
+import { getCurrentJoinRequest, getJoinRequests } from '../services/joinRequestService'
 
 const AVATAR_COLORS = ['bg-orange-400', 'bg-sky-400', 'bg-amber-300', 'bg-blue-400']
 const DEFAULT_SETTINGS = { theme: 'codesync-dark', fontSize: 14 }
@@ -16,8 +21,9 @@ const DEFAULT_SETTINGS = { theme: 'codesync-dark', fontSize: 14 }
 const DOT = {
   live: 'bg-emerald-400',
   online: 'bg-sky-400',
-  connecting: 'bg-yellow-400',
-  reconnecting: 'bg-yellow-400',
+  connecting: 'bg-yellow-400 animate-pulse',
+  reconnecting: 'bg-yellow-400 animate-pulse',
+  error: 'bg-red-400',
   denied: 'bg-red-500',
   offline: 'bg-gray-500',
 }
@@ -25,6 +31,7 @@ const STATUS_TEXT = {
   online: 'Online, syncing...',
   connecting: 'Connecting...',
   reconnecting: 'Reconnecting...',
+  error: 'Connection error',
   denied: 'No access',
   offline: 'Offline · edits saved on this device',
 }
@@ -144,39 +151,97 @@ const Screen = ({ children }) => (
 )
 
 const Myroom = () => {
+  const { user } = useAuth()
   const { slug } = useParams()
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const inviteCode = searchParams.get('invite') || undefined
   const [room, setRoom] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [activityOpen, setActivityOpen] = useState(false) // Feature 13f
-  const [status, setStatus] = useState('loading') // loading | ready | missing | error
+  const [snippetsOpen, setSnippetsOpen] = useState(false) // Feature 25
+  const [chatOpen, setChatOpen] = useState(false) // Feature 13e
+  const [chatUnread, setChatUnread] = useState(0)
+  const [editor, setEditor] = useState(null)
+  const [status, setStatus] = useState('loading') // loading | ready | password | pending | missing | forbidden | error
+  const [errorMessage, setErrorMessage] = useState('')
+  const [rejectedByOwner, setRejectedByOwner] = useState(false)
+  const [pendingRequest, setPendingRequest] = useState(null)
+  const [lastCheckedAt, setLastCheckedAt] = useState(null)
+  const [checkingStatus, setCheckingStatus] = useState(false)
+  const [pendingCount, setPendingCount] = useState(0)
+  const [passwordInput, setPasswordInput] = useState('')
+  const [inviteInput, setInviteInput] = useState('')
+  const [passwordBusy, setPasswordBusy] = useState(false)
   const [settings, setSettings] = useState(loadSettings)
   const [showInfo, setShowInfo] = useState(false)
   // connection state reported by the editor's WebSocket
   // live.sendJson(obj) and live.subscribe(fn) are the shared room socket (Step 0)
   const [live, setLive] = useState({
     status: 'connecting',
+    error: null,
     presence: { count: 0, users: [] },
+    role: null,
+    reconnect: null,
     sendJson: null,
     subscribe: null,
   })
 
+  const attemptJoin = useCallback(
+    (password) => {
+      return joinRoom(slug, { invite: inviteCode, password })
+    },
+    [slug, inviteCode],
+  )
+
   useEffect(() => {
     let cancelled = false
-    setStatus('loading')
     // joining adds this user as a member (the owner already is one)
-    joinRoom(slug)
+    Promise.resolve()
+      .then(() => {
+        if (!cancelled) setStatus('loading')
+        return attemptJoin(location.state?.roomPassword)
+      })
       .then((data) => {
         if (cancelled) return
+        if (data?.status === 'pending') {
+          setPendingRequest(data.request || null)
+          setRejectedByOwner(false)
+          setLastCheckedAt(new Date())
+          setStatus('pending')
+          return
+        }
+        setRejectedByOwner(false)
+        setPendingRequest(null)
         setRoom(data)
         setStatus('ready')
       })
       .catch((err) => {
-        if (!cancelled) setStatus(err.status === 404 ? 'missing' : 'error')
+        if (cancelled) return
+        if (err.status === 404) {
+          setErrorMessage(err.message || 'This room invitation is invalid or missing its secret key.')
+          setStatus('missing')
+        } else if (
+          err.status === 403 &&
+          (err.message === 'Password required' || err.message === 'Wrong password')
+        ) {
+          setErrorMessage(err.message === 'Wrong password' ? 'Wrong password' : '')
+          setStatus('password')
+        } else if (err.status === 403) {
+          setErrorMessage(err.message || 'You do not have access to this room.')
+          setStatus('forbidden')
+        } else if (err.status === 429) {
+          setErrorMessage(err.message || 'Too many password attempts')
+          setStatus('error')
+        } else {
+          setErrorMessage(err.message || 'Something went wrong. Please try again.')
+          setStatus('error')
+        }
       })
     return () => {
       cancelled = true
     }
-  }, [slug])
+  }, [attemptJoin, location.state])
 
   useEffect(() => {
     try {
@@ -185,6 +250,95 @@ const Myroom = () => {
       // storage can be blocked; settings just won't persist
     }
   }, [settings])
+
+  const checkPendingStatus = useCallback(async () => {
+    setCheckingStatus(true)
+    try {
+      const req = await getCurrentJoinRequest(slug)
+      setLastCheckedAt(new Date())
+      if (req?.status === 'pending') {
+        setPendingRequest(req)
+        return
+      }
+      if (req?.status === 'approved') {
+        try {
+          const data = await attemptJoin()
+          if (data?.status === 'pending') {
+            setPendingRequest(data.request || null)
+            return
+          }
+          setRejectedByOwner(false)
+          setPendingRequest(null)
+          setRoom(data)
+          setStatus('ready')
+        } catch (err) {
+          if (err.status === 403 || err.status === 404) {
+            setErrorMessage(err.message || 'You do not have access to this room.')
+            setStatus(err.status === 404 ? 'missing' : 'forbidden')
+          }
+        }
+        return
+      }
+      if (req?.status === 'rejected') {
+        setPendingRequest(req)
+        setRejectedByOwner(true)
+        setErrorMessage(
+          req.rejection_reason || 'The room owner rejected your invitation request.',
+        )
+        setStatus('forbidden')
+      }
+    } catch {
+      // Keep waiting; the next poll can recover from temporary network failures.
+    } finally {
+      setCheckingStatus(false)
+    }
+  }, [slug, attemptJoin])
+
+  useEffect(() => {
+    if (status !== 'pending') return undefined
+    const initial = window.setTimeout(checkPendingStatus, 0)
+    const timer = window.setInterval(checkPendingStatus, 2500)
+    return () => {
+      window.clearTimeout(initial)
+      window.clearInterval(timer)
+    }
+  }, [status, checkPendingStatus])
+
+  // Track pending join requests live for the room owner
+  useEffect(() => {
+    if (status !== 'ready' || !room?.is_owner) return undefined
+    let cancelled = false
+    const refreshPending = () => {
+      getJoinRequests(slug)
+        .then((items) => {
+          if (!cancelled) setPendingCount(Array.isArray(items) ? items.length : 0)
+        })
+        .catch(() => {})
+    }
+    refreshPending()
+    const timer = window.setInterval(refreshPending, 5000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [status, room?.is_owner, slug])
+
+  useEffect(() => {
+    if (status !== 'ready' || !room?.is_owner || !live?.subscribe) return undefined
+    return live.subscribe((msg) => {
+      if (msg.type === 'join_request' && msg.request) {
+        setPendingCount((c) => c + 1)
+        toast.info(
+          `${msg.request.name} (${msg.request.email}) requested to join as ${msg.request.requested_role || 'viewer'}`,
+          { toastId: `join-req-${msg.request.id}` },
+        )
+      } else if (msg.type === 'join_request_resolved') {
+        getJoinRequests(slug)
+          .then((items) => setPendingCount(Array.isArray(items) ? items.length : 0))
+          .catch(() => {})
+      }
+    })
+  }, [status, room?.is_owner, live, slug])
 
   useEffect(() => {
     if (!room) return
@@ -196,8 +350,18 @@ const Myroom = () => {
   }, [room])
 
   const handleShare = async () => {
-    if (await copyText(inviteUrl(slug))) toast.success('Invite link copied')
-    else toast.error('Could not copy the link')
+    if (!room?.is_owner) {
+      toast.info('Ask the room owner for a secret invitation link')
+      return
+    }
+    try {
+      const access = await getRoomAccess(slug)
+      const link = `${inviteUrl(slug)}?invite=${encodeURIComponent(access.edit_code)}`
+      if (await copyText(link)) toast.success('Secret editor invite link copied')
+      else toast.error('Could not copy the link')
+    } catch (err) {
+      toast.error(err.message || 'Could not load the room invitation')
+    }
   }
 
   if (status === 'loading') {
@@ -208,17 +372,268 @@ const Myroom = () => {
     )
   }
 
+  if (status === 'password') {
+    const submitPassword = async (e) => {
+      e.preventDefault()
+      if (!passwordInput) return
+      setPasswordBusy(true)
+      setErrorMessage('')
+      try {
+        const data = await attemptJoin(passwordInput)
+        if (data?.status === 'pending') {
+          setPendingRequest(data.request || null)
+          setRejectedByOwner(false)
+          setLastCheckedAt(new Date())
+          setStatus('pending')
+          return
+        }
+        setRejectedByOwner(false)
+        setPendingRequest(null)
+        setRoom(data)
+        setPasswordInput('')
+        setStatus('ready')
+      } catch (err) {
+        if (err.status === 403 && err.message === 'Wrong password') {
+          setErrorMessage('Wrong password')
+        } else if (err.status === 429) {
+          setErrorMessage(err.message || 'Too many password attempts')
+        } else if (err.status === 202) {
+          setStatus('pending')
+        } else {
+          setErrorMessage(err.message || 'Could not join room')
+          if (err.status !== 403) setStatus('forbidden')
+        }
+      } finally {
+        setPasswordBusy(false)
+      }
+    }
+
+    return (
+      <Screen>
+        <div className="mx-auto max-w-sm py-20">
+          <div className="rounded-2xl border border-white/10 bg-[#0d0f1a] p-6 text-center shadow-2xl">
+            <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-orange-400/15 text-orange-300">
+              <KeyRound size={22} />
+            </span>
+            <h1 className="text-xl font-bold">Password required</h1>
+            <p className="mt-1 text-sm text-gray-400">
+              Enter the room password to join.
+            </p>
+            <form onSubmit={submitPassword} className="mt-5 space-y-3 text-left">
+              <input
+                type="password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Room password"
+                aria-label="Room password"
+                autoFocus
+                className="w-full rounded-lg border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder-gray-500 outline-none focus:border-orange-400"
+              />
+              {errorMessage && (
+                <p role="alert" className="text-xs text-red-300">
+                  {errorMessage}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={passwordBusy || !passwordInput}
+                className="w-full rounded-lg bg-orange-400 px-4 py-2.5 text-sm font-semibold text-[#1a1208] hover:bg-orange-300 disabled:opacity-50"
+              >
+                {passwordBusy ? 'Joining...' : 'Join Room'}
+              </button>
+            </form>
+            <Link
+              to="/dashboard"
+              className="mt-4 inline-block text-xs text-gray-400 hover:text-white"
+            >
+              Back to dashboard
+            </Link>
+          </div>
+        </div>
+      </Screen>
+    )
+  }
+
+  if (status === 'pending') {
+    const requestedRole =
+      pendingRequest?.requested_role === 'editor'
+        ? 'Editor (can edit code)'
+        : pendingRequest?.requested_role === 'viewer'
+          ? 'Viewer (read-only)'
+          : 'Pending assignment'
+    return (
+      <Screen>
+        <div className="mx-auto flex min-h-[80vh] max-w-lg items-center justify-center">
+          <div className="w-full rounded-2xl border border-amber-400/30 bg-[#0d0f1a] p-7 shadow-2xl">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/30 bg-amber-400/10 text-amber-300">
+              <Lock size={26} />
+            </div>
+            <div className="text-center">
+              <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-amber-400" />
+                Waiting for owner approval
+              </span>
+              <h1 className="mt-3 text-2xl font-bold text-white">
+                Request sent — room access is on hold
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-gray-300">
+                This window is held until the room owner accepts or rejects your
+                invitation request. You will enter the room automatically as soon
+                as it is accepted.
+              </p>
+            </div>
+
+            <dl className="mt-6 space-y-2.5 rounded-xl border border-white/10 bg-black/25 p-4 text-sm">
+              {pendingRequest?.room_name && (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-gray-400">Room</dt>
+                  <dd className="truncate font-semibold text-white">
+                    {pendingRequest.room_name}
+                  </dd>
+                </div>
+              )}
+              {pendingRequest?.owner_name && (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-gray-400">Room owner</dt>
+                  <dd className="truncate text-gray-200">{pendingRequest.owner_name}</dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <dt className="flex items-center gap-1.5 text-gray-400">
+                  <ShieldCheck size={14} className="text-orange-300" /> Requesting as
+                </dt>
+                <dd className="truncate font-medium text-orange-200">
+                  {pendingRequest?.name || user?.name || 'You'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="flex items-center gap-1.5 text-gray-400">
+                  <Mail size={14} className="text-sky-300" /> Email shared with owner
+                </dt>
+                <dd className="truncate text-sky-200">
+                  {pendingRequest?.email || user?.email || '—'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-gray-400">Requested access</dt>
+                <dd className="rounded bg-white/10 px-2 py-0.5 text-xs font-medium text-gray-100">
+                  {requestedRole}
+                </dd>
+              </div>
+              {pendingRequest?.requested_at && (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-gray-400">Sent at</dt>
+                  <dd className="text-xs text-gray-300">
+                    {new Date(pendingRequest.requested_at).toLocaleString()}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-gray-500">
+                {lastCheckedAt
+                  ? `Last checked at ${lastCheckedAt.toLocaleTimeString()} · checking automatically`
+                  : 'Checking automatically every few seconds…'}
+              </span>
+              <button
+                type="button"
+                disabled={checkingStatus}
+                onClick={checkPendingStatus}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-orange-400/40 bg-orange-400/10 px-3 py-1.5 text-xs font-medium text-orange-200 hover:bg-orange-400/20 disabled:opacity-50"
+              >
+                <RefreshCw size={12} className={checkingStatus ? 'animate-spin' : ''} />
+                {checkingStatus ? 'Checking…' : 'Check status'}
+              </button>
+            </div>
+
+            <div className="mt-6 border-t border-white/10 pt-4 text-center">
+              <Link
+                to="/dashboard"
+                className="inline-block rounded-lg border border-white/15 px-4 py-2 text-sm text-gray-300 hover:bg-white/5"
+              >
+                Return to dashboard
+              </Link>
+              <p className="mt-2 text-[11px] text-gray-500">
+                Leaving this page does not cancel your request.
+              </p>
+            </div>
+          </div>
+        </div>
+      </Screen>
+    )
+  }
+
   if (status !== 'ready') {
+    const needsInviteKey =
+      status === 'missing' && errorMessage.toLowerCase().includes('invitation key')
     return (
       <Screen>
         <div className="py-20 text-center">
           <h1 className="text-2xl font-bold">
-            {status === 'missing' ? 'Room not found' : 'Could not open this room'}
+            {status === 'missing'
+              ? errorMessage?.toLowerCase().includes('invitation key')
+                ? 'Secret invitation key required'
+                : 'Room not found'
+              : status === 'forbidden'
+                ? rejectedByOwner
+                  ? 'Invitation request rejected'
+                  : 'Access denied'
+                : 'Could not open this room'}
           </h1>
           <p className="mt-2 text-gray-400">
             {status === 'missing'
-              ? 'This room does not exist or was deleted.'
-              : 'Something went wrong. Please try again.'}
+              ? errorMessage || 'This room does not exist or was deleted.'
+              : errorMessage || 'Something went wrong. Please try again.'}
+          </p>
+          {needsInviteKey && (
+            <form
+              className="mx-auto mt-6 flex max-w-md flex-col gap-3 sm:flex-row"
+              onSubmit={(event) => {
+                event.preventDefault()
+                const key = inviteInput.trim()
+                if (!key) return
+                setErrorMessage('')
+                setStatus('loading')
+                setSearchParams({ invite: key })
+              }}
+            >
+              <input
+                type="password"
+                value={inviteInput}
+                onChange={(event) => setInviteInput(event.target.value)}
+                placeholder="Enter secret room key"
+                aria-label="Secret room key"
+                autoComplete="off"
+                className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white placeholder-gray-500 outline-none focus:border-orange-400"
+              />
+              <button
+                type="submit"
+                disabled={!inviteInput.trim()}
+                className="rounded-lg bg-orange-400 px-5 py-2.5 text-sm font-semibold text-[#1a1208] hover:bg-orange-300 disabled:opacity-50"
+              >
+                Continue
+              </button>
+            </form>
+          )}
+          <Link
+            to="/dashboard"
+            className="mt-6 inline-block rounded-lg bg-orange-400 px-5 py-2.5 text-sm font-semibold text-[#1a1208] hover:bg-orange-300"
+          >
+            Back to dashboard
+          </Link>
+        </div>
+      </Screen>
+    )
+  }
+
+  if (live.status === 'denied') {
+    return (
+      <Screen>
+        <div className="py-20 text-center">
+          <h1 className="text-2xl font-bold">You no longer have access to this room</h1>
+          <p className="mt-2 text-gray-400">
+            Your access was revoked or the room is no longer available.
           </p>
           <Link
             to="/dashboard"
@@ -232,6 +647,8 @@ const Myroom = () => {
   }
 
   const isLive = live.status === 'live'
+  const effectiveRole = live.role ?? room.role ?? 'editor'
+  const isViewer = effectiveRole === 'viewer'
   // who is connected right now; before that, the room's members
   const avatarNames = isLive ? live.presence.users : (room.members ?? [])
 
@@ -244,25 +661,67 @@ const Myroom = () => {
       <header className="relative z-20 flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-4">
           <Logo />
-          <span className="flex items-center gap-2 text-sm">
+          <span className="flex items-center gap-2 text-sm" title={live.error || undefined}>
             <span className={`h-2.5 w-2.5 rounded-full ${DOT[live.status] ?? DOT.connecting}`} />
             {isLive ? (
               <span className="text-emerald-300">Synced · {live.presence.count} online</span>
             ) : (
-              <span className="text-gray-400">{STATUS_TEXT[live.status]}</span>
+              <span className={live.status === 'error' ? 'text-red-300' : 'text-gray-400'}>
+                {STATUS_TEXT[live.status] ?? 'Connecting...'}
+              </span>
+            )}
+            {!isLive && (live.status === 'error' || live.status === 'reconnecting' || live.error) && live.reconnect && (
+              <button
+                type="button"
+                onClick={live.reconnect}
+                className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-0.5 text-xs text-gray-200 hover:border-orange-400/50 hover:text-orange-200"
+              >
+                <RefreshCw size={11} /> Retry
+              </button>
             )}
           </span>
+          {isViewer && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 text-xs font-medium text-sky-300">
+              <Eye size={12} /> View only
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
           <Avatars users={avatarNames} />
           <button
             type="button"
-            onClick={() => setActivityOpen(true)}
-            title="What happened in this room"
+            onClick={() => setChatOpen(true)}
+            title="Room chat"
+            className="relative flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-gray-200 hover:border-orange-400/50 hover:text-orange-200"
+          >
+            <MessageSquare size={16} /> Chat
+            {chatUnread > 0 && (
+              <span className="rounded-full bg-orange-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#1a1208]">
+                {chatUnread > 99 ? '99+' : chatUnread}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSnippetsOpen(true)}
+            title="Saved code snippets"
             className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-gray-200 hover:border-orange-400/50 hover:text-orange-200"
           >
+            <Bookmark size={16} /> Snippets
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivityOpen(true)}
+            title="Member status, requests & activity"
+            className="relative flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-gray-200 hover:border-orange-400/50 hover:text-orange-200"
+          >
             <Activity size={16} /> Activity
+            {room.is_owner && pendingCount > 0 && (
+              <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#1a1208]">
+                {pendingCount}
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -279,13 +738,15 @@ const Myroom = () => {
           >
             <Info size={15} /> Info
           </button>
-          <button
-            type="button"
-            onClick={handleShare}
-            className="flex items-center gap-2 rounded-lg bg-orange-400 px-5 py-2 text-sm font-semibold text-[#1a1208] shadow-lg shadow-orange-500/20 hover:bg-orange-300"
-          >
-            <Share2 size={15} /> Share
-          </button>
+          {room.is_owner && (
+            <button
+              type="button"
+              onClick={handleShare}
+              className="flex items-center gap-2 rounded-lg bg-orange-400 px-5 py-2 text-sm font-semibold text-[#1a1208] shadow-lg shadow-orange-500/20 hover:bg-orange-300"
+            >
+              <Share2 size={15} /> Share
+            </button>
+          )}
           <SettingsMenu settings={settings} onChange={setSettings} />
         </div>
       </header>
@@ -296,10 +757,35 @@ const Myroom = () => {
         roomSlug={slug}
         theme={settings.theme}
         fontSize={settings.fontSize}
+        role={room.role ?? 'editor'}
         onLive={setLive}
+        onEditorReady={setEditor}
       />
 
-      {activityOpen && <RoomActivityPanel slug={slug} onClose={() => setActivityOpen(false)} />}
+      <ChatPanel
+        slug={slug}
+        open={chatOpen}
+        onClose={() => setChatOpen(false)}
+        live={live}
+        currentUser={user}
+        onUnreadChange={setChatUnread}
+      />
+      {snippetsOpen && (
+        <SnippetsPanel
+          editor={editor}
+          fallbackLanguage={room.language}
+          isViewer={isViewer}
+          onClose={() => setSnippetsOpen(false)}
+        />
+      )}
+      {activityOpen && (
+        <RoomActivityPanel
+          slug={slug}
+          isOwner={room.is_owner}
+          onPendingCountChange={setPendingCount}
+          onClose={() => setActivityOpen(false)}
+        />
+      )}
       {historyOpen && (
         <VersionHistory
           roomId={room.id}

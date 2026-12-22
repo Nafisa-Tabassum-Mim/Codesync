@@ -19,17 +19,19 @@ import {
 } from './recoveredEdits.js'
 import { createSocketListeners } from './socketListeners.js'
 
-const RETRY_MS = 2000
+const RETRY_DELAYS_MS = [1000, 2000, 3000, 5000]
 const LOCAL_LOAD_TIMEOUT_MS = 1500 // browser storage blocked: carry on online-only
 const DENIED_CODES = [4401, 4403, 4404, 4409]
+const ORIGIN_REJECTED_CODE = 1008
 const REMOTE = 'remote' // origin tag: "this change came from the server"
 
 // Connection status (Feature 9):
 //   connecting    first connection to the room
 //   online        connected, catching up with the server
 //   live          connected and caught up ("Synced")
-//   reconnecting  the connection dropped; trying again every 2 seconds
+//   reconnecting  the connection dropped; retrying with backoff
 //   offline       the browser has no internet; edits are kept on this device
+//   error         connection rejected (e.g. origin/policy error)
 //   denied        no access to this room
 
 const toBase64 = (bytes) => {
@@ -61,8 +63,11 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
   const awarenessRef = useRef(null) // read by the editor when it mounts
   const onOutputRef = useRef(onOutput)
   const seedRef = useRef(seed)
+  const reconnectRef = useRef(() => {})
   const [status, setStatus] = useState('connecting')
+  const [socketError, setSocketError] = useState(null)
   const [presence, setPresence] = useState({ count: 0, users: [] })
+  const [role, setRole] = useState(null)
   // other features (chat, voice, line comments) listen to the socket through this
   const listeners = useMemo(() => createSocketListeners(), [])
 
@@ -92,6 +97,8 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     let wasLive = false // tells a first connection apart from a reconnection
     let started = false // true once the saved copy is loaded and we first connect
     let retryTimer = null
+    let retryAttempt = 0
+    let leaving = false
 
     // ---- offline editing (Feature 9): keep the room's document in this browser
     // (IndexedDB), so edits survive a refresh and going offline, and are sent to
@@ -137,22 +144,37 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     }
     awareness.on('change', refreshStyles)
 
+    const scheduleRetry = () => {
+      clearTimeout(retryTimer)
+      const delay = RETRY_DELAYS_MS[Math.min(retryAttempt, RETRY_DELAYS_MS.length - 1)]
+      retryAttempt += 1
+      retryTimer = setTimeout(connect, delay)
+    }
+
     const connect = () => {
       if (closed || denied) return
+      clearTimeout(retryTimer)
       if (!navigator.onLine) {
         setStatus('offline') // the 'online' event below reconnects
+        setSocketError('No internet connection')
         return
       }
       setStatus(wasLive ? 'reconnecting' : 'connecting')
       const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-      const ws = new WebSocket(`${proto}://${location.host}/api/ws/rooms/${slug}`)
+      const ws = new WebSocket(`${proto}://${location.host}/api/ws/rooms/${encodeURIComponent(slug)}`)
       ws.binaryType = 'arraybuffer'
       socketRef.current = ws
 
       // our copy is sent after 'init', once we know it may be merged (see below)
-      ws.onopen = () => setStatus('online')
+      ws.onopen = () => {
+        if (closed || socketRef.current !== ws) return
+        retryAttempt = 0
+        setSocketError(null)
+        setStatus('online')
+      }
 
       ws.onmessage = (event) => {
+        if (closed || socketRef.current !== ws) return
         if (typeof event.data !== 'string') {
           Y.applyUpdate(ydoc, new Uint8Array(event.data), REMOTE)
           return
@@ -178,18 +200,25 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
           if (msg.generation) setKnownGeneration(slug, msg.generation)
           // push everything we have (covers edits made while offline or before a
           // server restart); Yjs merges it with what others typed meanwhile
-          ws.send(Y.encodeStateAsUpdate(ydoc))
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(Y.encodeStateAsUpdate(ydoc))
+          }
           // the server tells us our own name and color for our cursor label
           if (msg.you) {
+            if (msg.you.role) setRole(msg.you.role)
             awareness.setLocalState({ ...(awareness.getLocalState() ?? {}), user: msg.you })
           }
+        } else if (msg.type === 'role' && msg.role) {
+          setRole(msg.role)
         } else if (msg.type === 'synced') {
           wasLive = true
+          retryAttempt = 0
+          setSocketError(null)
           setStatus('live')
           setUnsyncedEdits(slug, false) // our copy went out right after 'init'
           // brand-new room: ask the server to seed the starter code (it ignores duplicates)
           const s = seedRef.current
-          if (s && !ydoc.getMap('meta').get('language')) {
+          if (s && !ydoc.getMap('meta').get('language') && ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: 'seed', language: s.language, snippet: s.snippet }))
           }
           sendAwareness([ydoc.clientID])
@@ -218,8 +247,14 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
         }
       }
 
+      ws.onerror = () => {
+        if (closed || socketRef.current !== ws) return
+        setSocketError('Cannot reach the sync server. Retrying…')
+      }
+
       ws.onclose = (e) => {
-        if (socketRef.current === ws) socketRef.current = null
+        if (socketRef.current !== ws) return
+        socketRef.current = null
         if (closed) return
         if (e.code === 4001) {
           // the room was restored (its 'version_restored' message may have been missed)
@@ -228,6 +263,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
         }
         if (DENIED_CODES.includes(e.code)) {
           denied = true
+          setSocketError('You no longer have access to this room.')
           setStatus('denied')
           persistence?.clearData() // no access any more: do not keep a copy here
           persistence = null
@@ -235,18 +271,45 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
           deleteRecoveredEdits(slug)
           return
         }
+        if (e.code === ORIGIN_REJECTED_CODE) {
+          setSocketError('Sync connection rejected (origin mismatch). Check backend CORS_ORIGINS.')
+          setStatus('error')
+          return
+        }
         if (!navigator.onLine) {
+          setSocketError('No internet connection')
           setStatus('offline') // wait for the 'online' event instead of retrying
           return
         }
+        setSocketError(
+          e.code === 1006
+            ? 'Sync server unreachable. Make sure the backend is running on port 8000.'
+            : `Connection closed (code ${e.code}). Retrying…`,
+        )
         setStatus(wasLive ? 'reconnecting' : 'connecting')
-        retryTimer = setTimeout(connect, RETRY_MS)
+        scheduleRetry()
       }
+    }
+
+    reconnectRef.current = () => {
+      if (closed || denied) return
+      retryAttempt = 0
+      setSocketError(null)
+      clearTimeout(retryTimer)
+      const prev = socketRef.current
+      if (prev) {
+        socketRef.current = null
+        try {
+          prev.close()
+        } catch {
+          // ignore close errors
+        }
+      }
+      connect()
     }
 
     // ---- the room was restored: forget our copy and load the restored one.
     // Edits the server never got are kept as "recovered edits" for the user.
-    let leaving = false
     const dropLocalCopy = async (generation, keepAsRecovered) => {
       if (leaving) return
       leaving = true
@@ -283,6 +346,8 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     }
     const goOnline = () => {
       clearTimeout(retryTimer)
+      retryAttempt = 0
+      setSocketError(null)
       if (started && !socketRef.current) connect()
     }
     window.addEventListener('offline', goOffline)
@@ -296,11 +361,12 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       connect()
     }
     const startTimer = setTimeout(start, LOCAL_LOAD_TIMEOUT_MS)
-    if (persistence) persistence.whenSynced.then(start)
+    if (persistence) persistence.whenSynced.then(start, start)
     else start()
 
     return () => {
       closed = true
+      reconnectRef.current = () => {}
       clearTimeout(startTimer)
       clearTimeout(retryTimer)
       window.removeEventListener('offline', goOffline)
@@ -315,10 +381,18 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     }
   }, [slug, ydoc, listeners])
 
+  const reconnect = useCallback(() => {
+    reconnectRef.current?.()
+  }, [])
+
   // send one JSON message to the server; does nothing while not connected
   const sendJson = useCallback((obj) => {
     const ws = socketRef.current
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj))
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(obj))
+      return true
+    }
+    return false
   }, [])
 
   const sendOutput = useCallback(
@@ -336,7 +410,10 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     ydoc,
     awarenessRef,
     status,
+    error: socketError,
     presence,
+    role,
+    reconnect,
     sendOutput,
     sendLanguage,
     sendJson,

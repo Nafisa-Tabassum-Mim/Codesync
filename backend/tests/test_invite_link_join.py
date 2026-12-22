@@ -1,6 +1,6 @@
 import asyncio
 from datetime import datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import HTTPException
@@ -93,12 +93,19 @@ def test_join_room_via_invite_link_adds_shared_member():
 
     db.refresh = AsyncMock(side_effect=fake_refresh)
 
-    joined = _run(
-        invite_join_service.join_room_via_invite_link(
-            db, user, "http://localhost:5173/room/invite-slug-123"
+    with patch(
+        "app.services.invite_join_service.access_service.admit",
+        new=AsyncMock(return_value=("viewer", True)),
+    ) as admit:
+        joined = _run(
+            invite_join_service.join_room_via_invite_link(
+                db,
+                user,
+                "http://localhost:5173/room/invite-slug-123?invite=view-secret",
+            )
         )
-    )
 
+    assert admit.await_args.kwargs["invite"] == "view-secret"
     assert db.add.called
     assert db.commit.called
     assert joined["slug"] == "invite-slug-123"
