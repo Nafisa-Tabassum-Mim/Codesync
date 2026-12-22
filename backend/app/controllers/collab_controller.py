@@ -147,7 +147,7 @@ async def room_socket(websocket: WebSocket, slug: str):
                     if target_socket is not None:
                         try:
                             await target_socket.send_json(payload)
-                        except RuntimeError:
+                        except Exception:
                             pass
                 continue
 

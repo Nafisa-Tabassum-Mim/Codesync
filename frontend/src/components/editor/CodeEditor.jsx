@@ -77,9 +77,9 @@ const CodeEditor = ({
   const [, setFileRevision] = useState(0)
   const [result, setResult] = useState(null)
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
-const [commentEditor, setCommentEditor] = useState(null)
-const [codeChars, setCodeChars] = useState(0)
-const [copied, setCopied] = useState(false)
+  const [commentEditor, setCommentEditor] = useState(null)
+  const [codeChars, setCodeChars] = useState(0)
+  const [copied, setCopied] = useState(false)
 
   const onOutput = useCallback((msg) => {
     setResult({ text: msg.output, isError: msg.isError, by: msg.user })
@@ -90,18 +90,18 @@ const [copied, setCopied] = useState(false)
     [initialLanguage],
   )
 
-const {
-  ydoc,
-  awarenessRef,
-  status,
-  presence,
-  sendOutput,
-  sendLanguage,
-  sendJson,
-  subscribe,
-  sendRoomEvent,
-  subscribeRoomEvent,
-} = useRoomSocket(roomSlug, { onOutput, seed })
+  const {
+    ydoc,
+    awarenessRef,
+    status,
+    presence,
+    sendOutput,
+    sendLanguage,
+    sendJson,
+    subscribe,
+    sendRoomEvent,
+    subscribeRoomEvent,
+  } = useRoomSocket(roomSlug, { onOutput, seed })
   const selectedFile = getWorkspaceFile(ydoc, selectedFileId)
   const activeFileId = selectedFile ? selectedFileId : null
   const selectedText = activeFileId
@@ -329,14 +329,14 @@ const {
           </div>
         </div>
 
-<RecoveredEdits
-  slug={roomSlug}
-  ydoc={ydoc}
-  mainFileName={mainFileName}
-  isLive={status === 'live'}
-/>
+        <RecoveredEdits
+          slug={roomSlug}
+          ydoc={ydoc}
+          mainFileName={mainFileName}
+          isLive={status === 'live'}
+        />
 
-<div className="relative min-h-0 flex-1">
+        <div className="relative min-h-0 flex-1">
           <Editor
             key={activeFileId ?? 'main'}
             height="100%"

@@ -1,3 +1,6 @@
+// subscribe(ALL_MESSAGES, fn) hears every message, e.g. room chat
+export const ALL_MESSAGES = '*'
+
 export function createRoomEventBus() {
   const listeners = new Map()
 
@@ -17,9 +20,11 @@ export function createRoomEventBus() {
 
   const emit = (message) => {
     if (!message || typeof message.type !== 'string') return
-    const group = listeners.get(message.type)
-    if (!group) return
-    for (const callback of [...group]) {
+    const callbacks = [
+      ...(listeners.get(message.type) ?? []),
+      ...(listeners.get(ALL_MESSAGES) ?? []),
+    ]
+    for (const callback of callbacks) {
       try {
         callback(message)
       } catch (error) {
