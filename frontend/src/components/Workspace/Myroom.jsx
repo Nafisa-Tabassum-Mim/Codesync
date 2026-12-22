@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { toast, ToastContainer } from 'react-toastify'
 import { Activity, Code2, History, Info, Settings, Share2 } from 'lucide-react'
 import CodeEditor from '../editor/CodeEditor'
+import VoiceChat from '../editor/VoiceChat.jsx'
 import VersionHistory from '../editor/VersionHistory'
 import RoomActivityPanel from '../activity/RoomActivityPanel'
 import { THEMES } from '../editor/constants.js'
@@ -151,6 +152,7 @@ const Myroom = () => {
   const [status, setStatus] = useState('loading') // loading | ready | missing | error
   const [settings, setSettings] = useState(loadSettings)
   const [showInfo, setShowInfo] = useState(false)
+  const [voiceSocket, setVoiceSocket] = useState(null)
   // connection state reported by the editor's WebSocket
   // live.sendJson(obj) and live.subscribe(fn) are the shared room socket (Step 0)
   const [live, setLive] = useState({
@@ -256,6 +258,7 @@ const Myroom = () => {
 
         <div className="flex items-center gap-3">
           <Avatars users={avatarNames} />
+          <VoiceChat status={live.status} socket={voiceSocket} />
           <button
             type="button"
             onClick={() => setActivityOpen(true)}
@@ -297,6 +300,8 @@ const Myroom = () => {
         theme={settings.theme}
         fontSize={settings.fontSize}
         onLive={setLive}
+        onVoiceSocket={setVoiceSocket}
+        isOwner={room.is_owner}
       />
 
       {activityOpen && <RoomActivityPanel slug={slug} onClose={() => setActivityOpen(false)} />}

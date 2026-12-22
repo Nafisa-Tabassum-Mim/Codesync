@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Awareness,
@@ -7,6 +8,7 @@ import {
 } from 'y-protocols/awareness'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import * as Y from 'yjs'
+import { createRoomEventBus } from './roomSocketEvents.js'
 import { FILE_NAMES } from './constants.js'
 import {
   deleteRecoveredEdits,
@@ -57,6 +59,7 @@ export function cursorCss(clientId, user) {
 
 export function useRoomSocket(slug, { onOutput, seed } = {}) {
   const ydoc = useMemo(() => new Y.Doc(), [slug]) // eslint-disable-line react-hooks/exhaustive-deps
+  const roomEvents = useMemo(() => createRoomEventBus(), [slug])
   const socketRef = useRef(null)
   const awarenessRef = useRef(null) // read by the editor when it mounts
   const onOutputRef = useRef(onOutput)
@@ -166,18 +169,15 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
         if (!msg || typeof msg !== 'object') return
         listeners.emit(msg)
 
+        if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return
+        roomEvents.emit(msg)
         if (msg.type === 'init') {
-          // The generation changes only when a version is restored. Another one
-          // than ours means the room was restored while we were away: our copy
-          // is older than the restore and must not be merged back into it.
           const known = getKnownGeneration(slug)
           if (known && msg.generation && known !== msg.generation) {
             dropLocalCopy(msg.generation, hasUnsyncedEdits(slug))
             return
           }
           if (msg.generation) setKnownGeneration(slug, msg.generation)
-          // push everything we have (covers edits made while offline or before a
-          // server restart); Yjs merges it with what others typed meanwhile
           ws.send(Y.encodeStateAsUpdate(ydoc))
           // the server tells us our own name and color for our cursor label
           if (msg.you) {
@@ -210,7 +210,6 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
           })
           if (gone.length) removeAwarenessStates(awareness, gone, REMOTE)
         } else if (msg.type === 'version_restored') {
-          // we were online, so the server already has everything we typed
           dropLocalCopy(msg.generation ?? null, false)
           return
         } else if (msg.type === 'output') {
@@ -313,7 +312,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       socketRef.current?.close()
       socketRef.current = null
     }
-  }, [slug, ydoc, listeners])
+  }, [slug, ydoc, roomEvents, listeners])
 
   // send one JSON message to the server; does nothing while not connected
   const sendJson = useCallback((obj) => {
@@ -341,5 +340,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     sendLanguage,
     sendJson,
     subscribe: listeners.subscribe,
+    subscribeRoomEvent: roomEvents.subscribe,
+    sendRoomEvent: sendJson,
   }
 }
