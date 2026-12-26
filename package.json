@@ -1,0 +1,11 @@
+{
+  "name": "codesync",
+  "private": true,
+  "scripts": {
+    "server": "node scripts/run-backend.mjs",
+    "client": "npm run dev --prefix frontend",
+    "build": "npm run build --prefix frontend",
+    "lint": "npm run lint --prefix frontend",
+    "test:frontend": "node --test frontend/tests/*.test.js"
+  }
+}

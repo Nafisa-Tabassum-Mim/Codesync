@@ -9,7 +9,7 @@ from app.schemas.invite_join import (
     InviteLinkJoinRequest,
     RecentlyJoinedListResponse,
 )
-from app.services import invite_join_service
+from app.services import access_service, invite_join_service
 
 router = APIRouter(prefix="/api/rooms", tags=["invite-join"])
 
@@ -23,10 +23,35 @@ async def join_room_via_invite(
     """Join a room by pasting its invite link or room slug."""
     try:
         return await invite_join_service.join_room_via_invite_link(
-            db, user, payload.invite_link
+            db,
+            user,
+            payload.invite_link,
+            invite=payload.invite,
+            password=payload.password,
         )
     except invite_join_service.InvalidOrExpiredInviteError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+    except (
+        invite_join_service.RemovedFromRoomError,
+        access_service.AccessRemovedError,
+        access_service.PasswordRequiredError,
+        access_service.WrongPasswordError,
+    ) as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except access_service.AccessPendingError as exc:
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=202,
+            content={
+                "status": "pending",
+                "message": "Your request has been sent to the room owner. You can enter after approval.",
+                "request": exc.request,
+            },
+        )
+    except access_service.InvalidInviteError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except access_service.AccessRateLimitedError as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
 
 
 @router.get("/recently-joined", response_model=RecentlyJoinedListResponse)

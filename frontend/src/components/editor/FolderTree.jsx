@@ -9,7 +9,7 @@ import {
 } from './workspaceFolders.js'
 
 export default function FolderTree({ ydoc, files, selectedFileId, onSelectFile, onCreateFile,
-  onRenameFile, onDeleteFile, onMoveFile }) {
+  onRenameFile, onDeleteFile, onMoveFile, isViewer = false }) {
   const [folders, setFolders] = useState([])
   const [collapsed, setCollapsed] = useState([])
 
@@ -83,10 +83,12 @@ export default function FolderTree({ ydoc, files, selectedFileId, onSelectFile, 
     <div className="mb-3 border-b border-white/10 pb-3">
       <div className="mb-1 flex items-center justify-between">
         <span className="text-xs font-semibold text-slate-300">Folders ({folders.length})</span>
-        <button type="button" title="Create folder" aria-label="Create folder" onClick={() => create()}
-          className="rounded p-1 text-slate-300 hover:bg-white/10 hover:text-white">
-          <FolderPlus size={16} />
-        </button>
+        {!isViewer && (
+          <button type="button" title="Create folder" aria-label="Create folder" onClick={() => create()}
+            className="rounded p-1 text-slate-300 hover:bg-white/10 hover:text-white">
+            <FolderPlus size={16} />
+          </button>
+        )}
       </div>
       {visible.map((entry) => entry.kind === 'folder' ? (
         <div key={entry.id} className="group flex min-w-0 items-center rounded hover:bg-white/10"
@@ -98,22 +100,26 @@ export default function FolderTree({ ydoc, files, selectedFileId, onSelectFile, 
           </button>
           <Folder size={14} className="shrink-0 text-orange-300" />
           <span className="min-w-0 flex-1 truncate px-1 text-xs" title={entry.path}>{entry.name}</span>
-          <button type="button" title={`New file in ${entry.name}`} aria-label={`New file in ${entry.name}`}
-            onClick={() => onCreateFile(entry.id)} className="rounded p-1 text-slate-300 hover:text-white">
-            <FilePlus2 size={12} />
-          </button>
-          <button type="button" title={`New subfolder in ${entry.name}`} aria-label={`New subfolder in ${entry.name}`}
-            onClick={() => create(entry.id)} className="rounded p-1 text-slate-300 hover:text-white">
-            <FolderPlus size={12} />
-          </button>
-          <button type="button" title={`Rename ${entry.name}`} aria-label={`Rename ${entry.name}`}
-            onClick={() => rename(entry)} className="rounded p-1 text-slate-300 hover:text-white">
-            <Pencil size={12} />
-          </button>
-          <button type="button" title={`Delete ${entry.name}`} aria-label={`Delete ${entry.name}`}
-            onClick={() => remove(entry)} className="rounded p-1 text-slate-300 hover:text-red-300">
-            <Trash2 size={12} />
-          </button>
+          {!isViewer && (
+            <>
+              <button type="button" title={`New file in ${entry.name}`} aria-label={`New file in ${entry.name}`}
+                onClick={() => onCreateFile(entry.id)} className="rounded p-1 text-slate-300 hover:text-white">
+                <FilePlus2 size={12} />
+              </button>
+              <button type="button" title={`New subfolder in ${entry.name}`} aria-label={`New subfolder in ${entry.name}`}
+                onClick={() => create(entry.id)} className="rounded p-1 text-slate-300 hover:text-white">
+                <FolderPlus size={12} />
+              </button>
+              <button type="button" title={`Rename ${entry.name}`} aria-label={`Rename ${entry.name}`}
+                onClick={() => rename(entry)} className="rounded p-1 text-slate-300 hover:text-white">
+                <Pencil size={12} />
+              </button>
+              <button type="button" title={`Delete ${entry.name}`} aria-label={`Delete ${entry.name}`}
+                onClick={() => remove(entry)} className="rounded p-1 text-slate-300 hover:text-red-300">
+                <Trash2 size={12} />
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <div key={entry.id} className={`group flex min-w-0 items-center rounded hover:bg-white/10 ${selectedFileId === entry.id ? 'bg-orange-400/15 text-orange-200' : ''}`}
@@ -122,15 +128,19 @@ export default function FolderTree({ ydoc, files, selectedFileId, onSelectFile, 
             <FileCode2 size={13} className="shrink-0" />
             <span className="truncate">{entry.name}</span>
           </button>
-          <button type="button" onClick={() => onMoveFile(entry)} title={`Move ${entry.name}`} aria-label={`Move ${entry.name}`} className="rounded p-1 text-slate-300 hover:text-white">
-            <FolderInput size={12} />
-          </button>
-          <button type="button" onClick={() => onRenameFile(entry)} title={`Rename ${entry.name}`} aria-label={`Rename ${entry.name}`} className="rounded p-1 text-slate-300 hover:text-white">
-            <Pencil size={12} />
-          </button>
-          <button type="button" onClick={() => onDeleteFile(entry)} title={`Delete ${entry.name}`} aria-label={`Delete ${entry.name}`} className="rounded p-1 text-slate-300 hover:text-red-300">
-            <Trash2 size={12} />
-          </button>
+          {!isViewer && (
+            <>
+              <button type="button" onClick={() => onMoveFile(entry)} title={`Move ${entry.name}`} aria-label={`Move ${entry.name}`} className="rounded p-1 text-slate-300 hover:text-white">
+                <FolderInput size={12} />
+              </button>
+              <button type="button" onClick={() => onRenameFile(entry)} title={`Rename ${entry.name}`} aria-label={`Rename ${entry.name}`} className="rounded p-1 text-slate-300 hover:text-white">
+                <Pencil size={12} />
+              </button>
+              <button type="button" onClick={() => onDeleteFile(entry)} title={`Delete ${entry.name}`} aria-label={`Delete ${entry.name}`} className="rounded p-1 text-slate-300 hover:text-red-300">
+                <Trash2 size={12} />
+              </button>
+            </>
+          )}
         </div>
       ))}
       {!folders.length && <p className="px-1 text-[11px] text-slate-500">Create a folder to organize files.</p>}

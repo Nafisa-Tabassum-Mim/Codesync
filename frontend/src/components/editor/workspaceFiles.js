@@ -73,11 +73,18 @@ export function listWorkspaceFiles(ydoc) {
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
+function hasControlChar(value) {
+  for (let i = 0; i < value.length; i += 1) {
+    if (value.charCodeAt(i) <= 0x1f) return true
+  }
+  return false
+}
+
 function validateFileName(fileName) {
   const name = String(fileName ?? '').trim()
   if (
     !name || name.length > 100 || name === '.' || name === '..' ||
-    /[\\/:*?"<>|\x00-\x1f]/.test(name) || name.endsWith('.')
+    /[\\/:*?"<>|]/.test(name) || hasControlChar(name) || name.endsWith('.')
   ) {
     throw new Error('Enter a valid file name (maximum 100 characters, no folder paths).')
   }

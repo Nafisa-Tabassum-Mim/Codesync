@@ -99,7 +99,7 @@ export function mergeRecentlyJoined(sharedRooms = [], localRooms = getRecentlyJo
     .slice(0, MAX_RECENT_ROOMS)
 }
 
-export async function joinRoomWithInviteLink(inviteInput) {
+export async function joinRoomWithInviteLink(inviteInput, { password } = {}) {
   const slug = extractInviteSlug(inviteInput)
   if (!slug) {
     const error = new Error(INVALID_INVITE_ERROR)
@@ -108,15 +108,17 @@ export async function joinRoomWithInviteLink(inviteInput) {
   }
 
   try {
+    const body = { invite_link: inviteInput }
+    if (password) body.password = password
     const room = await request('/rooms/join-invite', {
       method: 'POST',
-      body: { invite_link: inviteInput },
+      body,
     })
-    saveRecentlyJoinedRoom(room)
+    if (room?.status !== 'pending') saveRecentlyJoinedRoom(room)
     return room
   } catch (err) {
     if (err.status === 404 || err.status === 400) {
-      const error = new Error(INVALID_INVITE_ERROR)
+      const error = new Error(err.message || INVALID_INVITE_ERROR)
       error.status = err.status
       throw error
     }
