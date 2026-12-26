@@ -15,6 +15,7 @@ import { MAX_CODE_CHARS, SIZE_WARNING_CHARS, countChars } from './runLimits.js'
 import { downloadTextFile, fixContextMenuPaste, isSaveShortcut } from './editorShortcuts.js'
 import { copyText } from '../services/roomService.js'
 import { useRoomSocket } from './useRoomSocket.js'
+import LineComments from './LineComments.jsx'
 
 // custom dark theme: navy background, light-orange and blue syntax colors
 const defineThemes = (monaco) => {
@@ -59,6 +60,8 @@ const CodeEditor = ({
   role: initialRole = 'editor',
   onLive,
   onEditorReady,
+  onVoiceSocket,
+  isOwner = false,
 }) => {
   const editorRef = useRef(null)
   const monacoRef = useRef(null)
@@ -76,8 +79,9 @@ const CodeEditor = ({
   const [, setFileRevision] = useState(0)
   const [result, setResult] = useState(null)
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
-  const [codeChars, setCodeChars] = useState(0) // Feature 13a: size counter
-  const [copied, setCopied] = useState(false) // Feature 13d: "Copied" on the button
+const [commentEditor, setCommentEditor] = useState(null)
+const [codeChars, setCodeChars] = useState(0)
+const [copied, setCopied] = useState(false)
 
   const onOutput = useCallback((msg) => {
     setResult({ text: msg.output, isError: msg.isError, by: msg.user })
@@ -100,6 +104,8 @@ const CodeEditor = ({
     sendLanguage,
     sendJson,
     subscribe,
+    sendRoomEvent,
+    subscribeRoomEvent,
   } = useRoomSocket(roomSlug, { onOutput, seed })
   const effectiveRole = socketRole ?? initialRole
   const isViewer = effectiveRole === 'viewer'
@@ -125,6 +131,7 @@ const CodeEditor = ({
   }, [activeFileId, awarenessRef, status])
 
   const handleSelectFile = (id) => {
+    setCommentEditor(null)
     setSelectedFileId(id)
     setResult(null)
   }
@@ -162,6 +169,11 @@ const CodeEditor = ({
     onLive?.({ status, error: socketError, presence, role: effectiveRole, reconnect, sendJson, subscribe })
   }, [status, socketError, presence, effectiveRole, reconnect, sendJson, subscribe, onLive])
 
+  useEffect(() => {
+    onVoiceSocket?.({ sendRoomEvent, subscribeRoomEvent })
+    return () => onVoiceSocket?.(null)
+  }, [onVoiceSocket, sendRoomEvent, subscribeRoomEvent])
+
   const handleResult = (r) => {
     setResult({ ...r, by: null })
     // others in the room see a limit message (e.g. memory limit) as the last output line
@@ -179,6 +191,7 @@ const CodeEditor = ({
     monacoRef.current = monaco
     editorRef.current = editor
     onEditorReady?.(editor)
+    setCommentEditor({ editor, monaco })
     const model = editor.getModel()
     monaco.editor.setModelLanguage(model, editorLanguage)
 
@@ -327,9 +340,15 @@ const CodeEditor = ({
         </div>
 
         {/* Feature 9: offline edits kept because the room was restored meanwhile */}
-        <RecoveredEdits slug={roomSlug} ydoc={ydoc} mainFileName={mainFileName} isLive={status === 'live'} isViewer={isViewer} />
+        <RecoveredEdits
+          slug={roomSlug}
+          ydoc={ydoc}
+          mainFileName={mainFileName}
+          isLive={status === 'live'}
+          isViewer={isViewer}
+        />
 
-        <div className="min-h-0 flex-1">
+<div className="relative min-h-0 flex-1">
           <Editor
             key={activeFileId ?? 'main'}
             height="100%"
@@ -339,6 +358,9 @@ const CodeEditor = ({
             onMount={onMount}
             options={options}
           />
+          <LineComments roomSlug={roomSlug} fileId={activeFileId ?? 'main'} ydoc={ydoc}
+            ytext={selectedText} editorHandle={commentEditor} subscribe={subscribeRoomEvent}
+            online={status === 'live'} isOwner={isOwner} />
         </div>
 
         {/* status bar */}

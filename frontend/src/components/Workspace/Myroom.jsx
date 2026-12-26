@@ -3,6 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { toast, ToastContainer } from 'react-toastify'
 import { Activity, Bookmark, Code2, Eye, History, Info, KeyRound, Lock, Mail, MessageSquare, RefreshCw, Settings, Share2, ShieldCheck } from 'lucide-react'
 import CodeEditor from '../editor/CodeEditor'
+import VoiceChat from '../editor/VoiceChat.jsx'
 import VersionHistory from '../editor/VersionHistory'
 import RoomActivityPanel from '../activity/RoomActivityPanel'
 import SnippetsPanel from '../snippets/SnippetsPanel'
@@ -175,6 +176,7 @@ const Myroom = () => {
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [settings, setSettings] = useState(loadSettings)
   const [showInfo, setShowInfo] = useState(false)
+  const [voiceSocket, setVoiceSocket] = useState(null)
   // connection state reported by the editor's WebSocket
   // live.sendJson(obj) and live.subscribe(fn) are the shared room socket (Step 0)
   const [live, setLive] = useState({
@@ -689,6 +691,7 @@ const Myroom = () => {
 
         <div className="flex items-center gap-3">
           <Avatars users={avatarNames} />
+          <VoiceChat status={live.status} socket={voiceSocket} />
           <button
             type="button"
             onClick={() => setChatOpen(true)}
@@ -760,6 +763,8 @@ const Myroom = () => {
         role={room.role ?? 'editor'}
         onLive={setLive}
         onEditorReady={setEditor}
+        onVoiceSocket={setVoiceSocket}
+        isOwner={room.is_owner}
       />
 
       <ChatPanel

@@ -12,6 +12,7 @@ from app.services import access_service, auth_service, chat_service, collab_serv
 from app.services.collab_service import Client, hub
 from app.services.room_doc import EMPTY_UPDATE, InvalidUpdate
 from app.services.room_lifecycle import touch_room_activity
+from app.services.voice_service import VoiceProblem, voice_rooms
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["collaboration"])
@@ -117,6 +118,7 @@ async def room_socket(websocket: WebSocket, slug: str):
         # 1) everything the room has so far, 2) then tell the client it is caught up
         await websocket.send_bytes(doc.full_state())
         await websocket.send_json({"type": "synced"})
+        await websocket.send_json(voice_rooms.state(slug))
         await hub.broadcast_presence(slug)
 
         while True:
@@ -164,6 +166,35 @@ async def room_socket(websocket: WebSocket, slug: str):
             if not isinstance(msg, dict):
                 continue
             kind = msg.get("type")
+
+            if kind in ('voice_state_request', 'voice_join', 'voice_leave', 'voice_mute', 'voice_signal'):
+                if kind == 'voice_state_request':
+                    await websocket.send_json(voice_rooms.state(slug))
+                elif kind == 'voice_join':
+                    result = voice_rooms.join(slug, conn, user.id, user.name, socket=websocket)
+                    await websocket.send_json(result)
+                    if result['type'] == 'voice_joined':
+                        await hub.broadcast(slug, voice_rooms.state(slug))
+                elif kind == 'voice_leave':
+                    if voice_rooms.leave(slug, conn):
+                        await hub.broadcast(slug, voice_rooms.state(slug))
+                elif kind == 'voice_mute':
+                    if voice_rooms.mute(slug, conn, msg.get('muted')):
+                        await hub.broadcast(slug, voice_rooms.state(slug))
+                else:
+                    try:
+                        target, payload = voice_rooms.signal(
+                            slug, conn, msg.get('to'), msg.get('signal')
+                        )
+                    except VoiceProblem:
+                        continue
+                    target_socket = voice_rooms.socket_for(slug, target)
+                    if target_socket is not None:
+                        try:
+                            await target_socket.send_json(payload)
+                        except RuntimeError:
+                            pass
+                continue
 
             if kind == "awareness":  # live cursors and selections
                 update = msg.get("update")
@@ -254,6 +285,8 @@ async def room_socket(websocket: WebSocket, slug: str):
     except WebSocketDisconnect:
         pass
     finally:
+        if voice_rooms.leave(slug, conn):
+            await hub.broadcast(slug, voice_rooms.state(slug))
         hub.leave(slug, client)
         current = hub._rooms.get(slug)
         if current is state:
