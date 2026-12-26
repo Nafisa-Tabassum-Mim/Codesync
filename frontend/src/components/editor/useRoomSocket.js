@@ -59,7 +59,7 @@ export function cursorCss(clientId, user) {
 
 export function useRoomSocket(slug, { onOutput, seed } = {}) {
   const ydoc = useMemo(() => new Y.Doc(), [slug]) // eslint-disable-line react-hooks/exhaustive-deps
-  const roomEvents = useMemo(() => createRoomEventBus(), [slug])
+  const roomEvents = useMemo(() => createRoomEventBus(), [slug]) // eslint-disable-line react-hooks/exhaustive-deps
   const socketRef = useRef(null)
   const awarenessRef = useRef(null) // read by the editor when it mounts
   const onOutputRef = useRef(onOutput)
