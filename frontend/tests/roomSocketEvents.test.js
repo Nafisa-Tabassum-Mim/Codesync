@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRoomEventBus } from '../src/components/editor/roomSocketEvents.js'
+import { ALL_MESSAGES, createRoomEventBus } from '../src/components/editor/roomSocketEvents.js'
 
 test('comments_changed notifies all subscribers', () => {
   const bus = createRoomEventBus()
@@ -49,4 +49,27 @@ test('a failing listener does not block other listeners', () => {
     console.error = oldError
   }
   assert.deepEqual(result, ['ok'])
+})
+
+test('ALL_MESSAGES hears every message type, in order', () => {
+  const bus = createRoomEventBus()
+  const all = []
+  const typed = []
+  bus.subscribe(ALL_MESSAGES, (message) => all.push(message.type))
+  bus.subscribe('chat', (message) => typed.push(message.type))
+  bus.emit({ type: 'presence', count: 1 })
+  bus.emit({ type: 'chat', text: 'hi' })
+  bus.emit(null)
+  assert.deepEqual(all, ['presence', 'chat'])
+  assert.deepEqual(typed, ['chat'])
+})
+
+test('an ALL_MESSAGES listener stops after unsubscribe', () => {
+  const bus = createRoomEventBus()
+  let count = 0
+  const stop = bus.subscribe(ALL_MESSAGES, () => { count += 1 })
+  bus.emit({ type: 'chat' })
+  stop()
+  bus.emit({ type: 'chat' })
+  assert.equal(count, 1)
 })

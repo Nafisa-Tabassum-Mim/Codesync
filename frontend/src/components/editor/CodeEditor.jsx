@@ -79,9 +79,9 @@ const CodeEditor = ({
   const [, setFileRevision] = useState(0)
   const [result, setResult] = useState(null)
   const [cursor, setCursor] = useState({ line: 1, col: 1 })
-const [commentEditor, setCommentEditor] = useState(null)
-const [codeChars, setCodeChars] = useState(0)
-const [copied, setCopied] = useState(false)
+  const [commentEditor, setCommentEditor] = useState(null)
+  const [codeChars, setCodeChars] = useState(0)
+  const [copied, setCopied] = useState(false)
 
   const onOutput = useCallback((msg) => {
     setResult({ text: msg.output, isError: msg.isError, by: msg.user })
@@ -348,7 +348,7 @@ const [copied, setCopied] = useState(false)
           isViewer={isViewer}
         />
 
-<div className="relative min-h-0 flex-1">
+        <div className="relative min-h-0 flex-1">
           <Editor
             key={activeFileId ?? 'main'}
             height="100%"

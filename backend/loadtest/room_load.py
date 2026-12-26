@@ -192,11 +192,31 @@ async def wait_for_everyone(people: list[Person], sent: dict, timeout: float) ->
         await asyncio.sleep(0.05)
 
 
-async def room_full_check(base: str, tag: str, slug: str, url: str, origin: str) -> bool:
+async def admit(owner: Person, slug: str, people: list[Person]) -> None:
+    """Let people in the way the app does: they open the owner's edit link,
+    which sends a join request, and the owner accepts every request."""
+    if not people:
+        return
+    code = (await owner.http.get(f"/api/rooms/{slug}/access")).raise_for_status().json()["edit_code"]
+    asked = await asyncio.gather(
+        *(p.http.post(f"/api/rooms/{slug}/join", json={"invite": code}) for p in people)
+    )
+    for answer in asked:
+        if answer.status_code not in (200, 202):
+            answer.raise_for_status()
+    pending = (await owner.http.get(f"/api/rooms/{slug}/join-requests")).raise_for_status().json()
+    accepted = await asyncio.gather(
+        *(owner.http.post(f"/api/rooms/{slug}/join-requests/{r['id']}/accept") for r in pending)
+    )
+    for answer in accepted:
+        answer.raise_for_status()
+
+
+async def room_full_check(base: str, tag: str, owner: Person, slug: str, url: str, origin: str) -> bool:
     """A 21st person who joined the room must be turned away with code 4409."""
     extra = await sign_up(base, tag, ROOM_LIMIT)
     try:
-        (await extra.http.post(f"/api/rooms/{slug}/join")).raise_for_status()
+        await admit(owner, slug, [extra])
         ws = await open_socket(extra, url, origin)
         try:
             while True:
@@ -280,7 +300,7 @@ async def run_test(args, base: str, origin: str, tag: str, users: int) -> int:
     owner = people[0]
     room = (await owner.http.post("/api/rooms", json={"name": f"Load test {tag}", "language": "python"})).json()
     slug, url = room["slug"], socket_url(base, room["slug"])
-    await asyncio.gather(*(p.http.post(f"/api/rooms/{slug}/join") for p in people[1:]))
+    await admit(owner, slug, people[1:])
 
     peaks, stop = {}, asyncio.Event()
     watcher = asyncio.create_task(watch_stats(owner, peaks, stop))
@@ -308,7 +328,7 @@ async def run_test(args, base: str, origin: str, tag: str, users: int) -> int:
         ok &= delays["missing"] == 0 and delays["sameCodeEverywhere"]
 
         if users == ROOM_LIMIT:
-            turned_away = await room_full_check(base, tag, slug, url, origin)
+            turned_away = await room_full_check(base, tag, owner, slug, url, origin)
             report["21stPersonTurnedAway"] = turned_away
             print(f"  21st person turned away (room limit {ROOM_LIMIT}): {turned_away}")
             ok &= turned_away

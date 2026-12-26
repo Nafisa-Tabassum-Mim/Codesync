@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Awareness,
@@ -8,7 +7,7 @@ import {
 } from 'y-protocols/awareness'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import * as Y from 'yjs'
-import { createRoomEventBus } from './roomSocketEvents.js'
+import { ALL_MESSAGES, createRoomEventBus } from './roomSocketEvents.js'
 import { FILE_NAMES } from './constants.js'
 import {
   deleteRecoveredEdits,
@@ -19,7 +18,6 @@ import {
   setKnownGeneration,
   setUnsyncedEdits,
 } from './recoveredEdits.js'
-import { createSocketListeners } from './socketListeners.js'
 
 const RETRY_DELAYS_MS = [1000, 2000, 3000, 5000]
 const LOCAL_LOAD_TIMEOUT_MS = 1500 // browser storage blocked: carry on online-only
@@ -71,8 +69,6 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
   const [socketError, setSocketError] = useState(null)
   const [presence, setPresence] = useState({ count: 0, users: [] })
   const [role, setRole] = useState(null)
-  // other features (chat, voice, line comments) listen to the socket through this
-  const listeners = useMemo(() => createSocketListeners(), [])
 
   useEffect(() => {
     onOutputRef.current = onOutput
@@ -189,7 +185,6 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
           return
         }
         if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return
-        listeners.emit(msg)
         roomEvents.emit(msg)
         if (msg.type === 'init') {
           const known = getKnownGeneration(slug)
@@ -378,7 +373,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       socketRef.current?.close()
       socketRef.current = null
     }
-  }, [slug, ydoc, roomEvents, listeners])
+  }, [slug, ydoc, roomEvents])
 
   const reconnect = useCallback(() => {
     reconnectRef.current?.()
@@ -393,6 +388,9 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     }
     return false
   }, [])
+
+  // hear every message the server sends; returns the function that stops it
+  const subscribe = useCallback((fn) => roomEvents.subscribe(ALL_MESSAGES, fn), [roomEvents])
 
   const sendOutput = useCallback(
     (output, isError) => sendJson({ type: 'output', output, isError }),
@@ -416,7 +414,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     sendOutput,
     sendLanguage,
     sendJson,
-    subscribe: listeners.subscribe,
+    subscribe,
     subscribeRoomEvent: roomEvents.subscribe,
     sendRoomEvent: sendJson,
   }
