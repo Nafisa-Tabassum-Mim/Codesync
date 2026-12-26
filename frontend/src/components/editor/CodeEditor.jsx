@@ -57,7 +57,9 @@ const CodeEditor = ({
   roomSlug,
   theme = 'codesync-dark',
   fontSize = 14,
+  role: initialRole = 'editor',
   onLive,
+  onEditorReady,
   onVoiceSocket,
   isOwner = false,
 }) => {
@@ -90,18 +92,23 @@ const [copied, setCopied] = useState(false)
     [initialLanguage],
   )
 
-const {
-  ydoc,
-  awarenessRef,
-  status,
-  presence,
-  sendOutput,
-  sendLanguage,
-  sendJson,
-  subscribe,
-  sendRoomEvent,
-  subscribeRoomEvent,
-} = useRoomSocket(roomSlug, { onOutput, seed })
+  const {
+    ydoc,
+    awarenessRef,
+    status,
+    error: socketError,
+    presence,
+    role: socketRole,
+    reconnect,
+    sendOutput,
+    sendLanguage,
+    sendJson,
+    subscribe,
+    sendRoomEvent,
+    subscribeRoomEvent,
+  } = useRoomSocket(roomSlug, { onOutput, seed })
+  const effectiveRole = socketRole ?? initialRole
+  const isViewer = effectiveRole === 'viewer'
   const selectedFile = getWorkspaceFile(ydoc, selectedFileId)
   const activeFileId = selectedFile ? selectedFileId : null
   const selectedText = activeFileId
@@ -151,15 +158,16 @@ const {
       cursorListener.current?.dispose()
       sizeListener.current?.dispose()
       pasteFix.current?.dispose()
+      onEditorReady?.(null)
     },
-    [],
+    [onEditorReady],
   )
 
   // tell the page who is connected (the header shows it), and hand it the
   // shared socket so room features (chat, voice) can send and listen
   useEffect(() => {
-    onLive?.({ status, presence, sendJson, subscribe })
-  }, [status, presence, sendJson, subscribe, onLive])
+    onLive?.({ status, error: socketError, presence, role: effectiveRole, reconnect, sendJson, subscribe })
+  }, [status, socketError, presence, effectiveRole, reconnect, sendJson, subscribe, onLive])
 
   useEffect(() => {
     onVoiceSocket?.({ sendRoomEvent, subscribeRoomEvent })
@@ -182,6 +190,7 @@ const {
     pasteFix.current?.dispose()
     monacoRef.current = monaco
     editorRef.current = editor
+    onEditorReady?.(editor)
     setCommentEditor({ editor, monaco })
     const model = editor.getModel()
     monaco.editor.setModelLanguage(model, editorLanguage)
@@ -240,7 +249,7 @@ const {
   const options = useMemo(
     () => ({
       fontSize,
-      readOnly: denied,
+      readOnly: denied || isViewer,
       minimap: { enabled: false },
       padding: { top: 24 }, // room above line 1 for other people's name labels
       scrollBeyondLastLine: false,
@@ -249,7 +258,7 @@ const {
       insertSpaces: true,
       detectIndentation: false,
     }),
-    [fontSize, denied],
+    [fontSize, denied, isViewer],
   )
 
   const mainFileName = FILE_NAMES[language] ?? 'main.txt'
@@ -298,6 +307,7 @@ const {
         onSelectFile={handleSelectFile}
         canExport={status === 'live'}
         roomSlug={roomSlug}
+        isViewer={isViewer}
       />
       <section className="flex h-[65vh] min-h-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0a0c16] lg:h-auto">
         {/* tab bar */}
@@ -329,12 +339,14 @@ const {
           </div>
         </div>
 
-<RecoveredEdits
-  slug={roomSlug}
-  ydoc={ydoc}
-  mainFileName={mainFileName}
-  isLive={status === 'live'}
-/>
+        {/* Feature 9: offline edits kept because the room was restored meanwhile */}
+        <RecoveredEdits
+          slug={roomSlug}
+          ydoc={ydoc}
+          mainFileName={mainFileName}
+          isLive={status === 'live'}
+          isViewer={isViewer}
+        />
 
 <div className="relative min-h-0 flex-1">
           <Editor
@@ -365,7 +377,7 @@ const {
           <span>
             Ln {cursor.line}, Col {cursor.col}
           </span>
-          {activeFileId ? (
+          {activeFileId || isViewer ? (
             <span className="rounded px-2 py-1 text-slate-300">{editorLanguage}</span>
           ) : (
             <LanguageSelector language={language} onSelect={onSelect} />

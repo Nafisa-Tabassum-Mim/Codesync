@@ -1,22 +1,28 @@
 import json
+import logging
 import uuid
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, WebSocket
+from starlette.websockets import WebSocketDisconnect
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.services import auth_service, collab_service, edit_activity, room_events
+from app.services import access_service, auth_service, chat_service, collab_service, edit_activity, room_events
 from app.services.collab_service import Client, hub
 from app.services.room_doc import EMPTY_UPDATE, InvalidUpdate
 from app.services.room_lifecycle import touch_room_activity
 from app.services.voice_service import VoiceProblem, voice_rooms
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["collaboration"])
 
 UNAUTHENTICATED = 4401
 FORBIDDEN = 4403
 NOT_FOUND = 4404
 ROOM_FULL = 4409
+ORIGIN_REJECTED = 1008
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1"}
 
 # one stable color per user, so a person has the same color on every screen
 CURSOR_COLORS = [
@@ -30,11 +36,37 @@ def color_for(user_id: int) -> str:
     return CURSOR_COLORS[user_id % len(CURSOR_COLORS)]
 
 
+def _is_allowed_origin(websocket: WebSocket) -> bool:
+    origin = websocket.headers.get("origin")
+    if not origin:
+        return False
+    if origin in settings.CORS_ORIGINS:
+        return True
+    try:
+        parsed = urlparse(origin)
+    except ValueError:
+        return False
+    # Allow Vite/dev proxies running on another loopback port when Origin matches Host
+    host = websocket.headers.get("host")
+    return (
+        parsed.scheme in {"http", "https"}
+        and parsed.hostname in LOOPBACK_HOSTS
+        and bool(host)
+        and parsed.netloc == host
+    )
+
+
 @router.websocket("/api/ws/rooms/{slug}")
 async def room_socket(websocket: WebSocket, slug: str):
     # CORS does not cover WebSockets, so check the Origin header yourself
-    if websocket.headers.get("origin") not in settings.CORS_ORIGINS:
-        await websocket.close(code=1008)
+    if not _is_allowed_origin(websocket):
+        logger.warning(
+            "Rejected WebSocket for room %s due to origin=%r host=%r",
+            slug,
+            websocket.headers.get("origin"),
+            websocket.headers.get("host"),
+        )
+        await websocket.close(code=ORIGIN_REJECTED)
         return
     await websocket.accept()
     user_id = websocket.session.get("user_id")
@@ -56,13 +88,21 @@ async def room_socket(websocket: WebSocket, slug: str):
             return
         await touch_room_activity(db, room.id)
         await db.commit()
-        client = Client(ws=websocket, user_id=user.id, name=user.name)
+        role = await access_service.get_user_role(db, room, user.id)
+        client = Client(
+            ws=websocket,
+            user_id=user.id,
+            name=user.name,
+            role=role,
+            email=user.email.strip().lower(),
+        )
         conn = uuid.uuid4().hex  # unique id for this connection (one per tab)
         me = {
             "id": user.id,
             "name": user.name,
             "color": color_for(user.id),
             "conn": conn,
+            "role": role,
         }
     await hub.ensure_loaded(slug, room.id)
     try:
@@ -82,7 +122,10 @@ async def room_socket(websocket: WebSocket, slug: str):
         await hub.broadcast_presence(slug)
 
         while True:
-            message = await websocket.receive()
+            try:
+                message = await websocket.receive()
+            except WebSocketDisconnect:
+                break
             if message["type"] == "websocket.disconnect":
                 break
             if state.restoring or hub._rooms.get(slug) is not state:
@@ -92,6 +135,8 @@ async def room_socket(websocket: WebSocket, slug: str):
             # ---- binary frame: a Yjs update (typing, or full state on reconnect)
             data = message.get("bytes")
             if data is not None:
+                if client.role == "viewer":
+                    continue
                 if len(data) > collab_service.MAX_UPDATE_BYTES:
                     await websocket.close(code=1009)
                     break
@@ -176,7 +221,42 @@ async def room_socket(websocket: WebSocket, slug: str):
                 )
                 continue
 
+            if kind == "chat":
+                client_id = msg.get("clientId")
+                try:
+                    async with SessionLocal() as db:
+                        saved_msg = await chat_service.save_message(
+                            db, room.id, client.user_id, msg.get("text"), user_name=client.name
+                        )
+                except chat_service.ChatRateLimited as exc:
+                    await websocket.send_json(
+                        {"type": "chat_error", "error": str(exc), "clientId": client_id}
+                    )
+                    continue
+                except chat_service.ChatValidationError as exc:
+                    await websocket.send_json(
+                        {"type": "chat_error", "error": str(exc), "clientId": client_id}
+                    )
+                    continue
+                except Exception:
+                    logger.exception("Failed to save chat message in room %s", slug)
+                    await websocket.send_json(
+                        {
+                            "type": "chat_error",
+                            "error": "Could not send message. Please try again.",
+                            "clientId": client_id,
+                        }
+                    )
+                    continue
+                payload = {"type": "chat", "message": saved_msg}
+                if isinstance(client_id, str) and len(client_id) <= 64:
+                    payload["clientId"] = client_id
+                await hub.broadcast(slug, payload)
+                continue
+
             if kind in ("seed", "language"):
+                if client.role == "viewer":
+                    continue
                 language, snippet = msg.get("language"), msg.get("snippet")
                 # a language switch may omit the snippet (keep the code as it is)
                 snippet_ok = (snippet is None and kind == "language") or (
@@ -202,12 +282,16 @@ async def room_socket(websocket: WebSocket, slug: str):
                             SessionLocal, room.id, client.user_id, room_events.LANGUAGE,
                             {"from": previous, "to": language},
                         )
+    except WebSocketDisconnect:
+        pass
     finally:
         if voice_rooms.leave(slug, conn):
             await hub.broadcast(slug, voice_rooms.state(slug))
         hub.leave(slug, client)
-        if not hub._rooms[slug].clients:
-            await hub.flush_room(slug)
-        # tell the others to remove this connection's cursor right away
-        await hub.broadcast(slug, {"type": "left", "conn": conn})
-        await hub.broadcast_presence(slug)
+        current = hub._rooms.get(slug)
+        if current is state:
+            if not current.clients:
+                await hub.flush_room(slug)
+            # tell the others to remove this connection's cursor right away
+            await hub.broadcast(slug, {"type": "left", "conn": conn})
+            await hub.broadcast_presence(slug)

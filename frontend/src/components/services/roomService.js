@@ -4,8 +4,11 @@ export const getMyRooms = () => request('/rooms')
 export const getSharedRooms = () => request('/rooms/shared')
 export const createRoom = (data) => request('/rooms', { method: 'POST', body: data })
 export const deleteRoom = (id) => request(`/rooms/${id}`, { method: 'DELETE' })
-export const joinRoom = (slug) =>
-  request(`/rooms/${encodeURIComponent(slug)}/join`, { method: 'POST' })
+export const joinRoom = (slug, { invite, password } = {}) =>
+  request(`/rooms/${encodeURIComponent(slug)}/join`, {
+    method: 'POST',
+    body: invite || password ? { invite: invite || null, password: password || null } : undefined,
+  })
 
 export const inviteUrl = (slug) => `${window.location.origin}/room/${slug}`
 

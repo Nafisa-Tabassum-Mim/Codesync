@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field, field_validator
 
 class InviteLinkJoinRequest(BaseModel):
     invite_link: str = Field(min_length=1, max_length=512)
+    invite: str | None = None
+    password: str | None = None
 
     @field_validator("invite_link")
     @classmethod
@@ -27,6 +29,7 @@ class InviteJoinRoomResponse(BaseModel):
     created_at: datetime
     joined_at: datetime | None = None
     members: list[str] = []
+    role: str = "editor"
 
     @field_validator("created_at", "joined_at")
     @classmethod

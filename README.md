@@ -32,14 +32,20 @@ npm run dev
 
 The Vite development server is available at `http://localhost:5173`.
 
-Start the backend in a second terminal from the project root. On Windows PowerShell:
+Start the backend on port `5000` from the project root (or from `frontend/`):
+
+```sh
+npm run server
+```
+
+Or start it directly with Python. On Windows PowerShell:
 
 ```powershell
 cd backend
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m uvicorn main:app --reload --port 8000
+python -m uvicorn main:app --reload --port 5000
 ```
 On Windows command prompt:
 
@@ -48,7 +54,7 @@ cd backend
 python -m venv venv
 venv\Scripts\activate
 python -m pip install -r requirements.txt
-python -m uvicorn main:app --reload --port 8000
+python -m uvicorn main:app --reload --port 5000
 ```
 On macOS:
 
@@ -57,7 +63,7 @@ cd backend
 python3 -m venv venv
 source venv/bin/activate
 python -m pip install -r requirements.txt
-python -m uvicorn main:app --reload --port 8000
+python -m uvicorn main:app --reload --port 5000
 ```
 
 Open `http://localhost:5173` in your browser. Keep Docker running while using the code runner.
@@ -102,7 +108,7 @@ AI_EXPLAIN_DAILY_LIMIT=200           # requests for the whole server in 24 hours
 
 Restart the backend after changing `.env`. Without a key the button still shows and says AI help is not set up; nothing else changes. The code and output are sent to Groq and are not stored by CodeSync. The tests use a fake Groq server and need no key.
 
-The backend listens on `http://localhost:8000`, which is the API address configured by the frontend in `frontend/src/api.js`.
+The backend listens on `http://127.0.0.1:5000`, proxied from `/api` (and `/api/ws`) in `frontend/vite.config.js`.
 
 ## Project structure
 

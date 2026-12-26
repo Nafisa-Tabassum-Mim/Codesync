@@ -25,6 +25,11 @@ class CreateRoomRequest(BaseModel):
         return v.strip()
 
 
+class JoinRoomRequest(BaseModel):
+    invite: str | None = None
+    password: str | None = None
+
+
 class RoomResponse(BaseModel):
     id: int
     slug: str
@@ -37,6 +42,7 @@ class RoomResponse(BaseModel):
     created_at: datetime
     joined_at: datetime | None = None
     members: list[str] = []
+    role: str = "editor"
 
     # stored as naive UTC; mark it as UTC so the browser reads it correctly
     @field_validator("created_at", "joined_at")

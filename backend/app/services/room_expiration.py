@@ -9,6 +9,9 @@ from app.models.room_comment import RoomComment
 from app.models.room_activity import RoomActivity, utcnow
 from app.models.room_event import RoomEvent
 from app.models.room_generation import RoomGeneration
+from app.models.room_access import RoomAccess, RoomRole
+from app.models.room_message import RoomMessage
+from app.models.room_removed_member import RoomRemovedMember
 from app.models.room_snapshot import RoomSnapshot
 from app.services.room_lifecycle import preview_inactive_rooms
 
@@ -65,6 +68,10 @@ async def cleanup_inactive_rooms(
             await db.execute(delete(RoomSnapshot).where(RoomSnapshot.room_id == room_id))
             await db.execute(delete(RoomGeneration).where(RoomGeneration.room_id == room_id))
             await db.execute(delete(RoomEvent).where(RoomEvent.room_id == room_id))
+            await db.execute(delete(RoomMessage).where(RoomMessage.room_id == room_id))
+            await db.execute(delete(RoomRemovedMember).where(RoomRemovedMember.room_id == room_id))
+            await db.execute(delete(RoomAccess).where(RoomAccess.room_id == room_id))
+            await db.execute(delete(RoomRole).where(RoomRole.room_id == room_id))
             await db.execute(delete(AiExplanation).where(AiExplanation.room_id == room_id))
             await db.execute(delete(RoomActivity).where(RoomActivity.room_id == room_id))
             await db.execute(delete(RoomComment).where(RoomComment.room_id == room_id))
