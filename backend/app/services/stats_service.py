@@ -5,6 +5,7 @@ Counts only, never names, room links or code, so any logged-in user may see it.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 
@@ -31,9 +32,9 @@ def room_stats(hub: CollabHub) -> dict:
 async def queue_stats(queue) -> dict:
     """Runs waiting for the worker and runs in progress. Redis down -> available False."""
     try:
-        counts = await queue.getJobCounts(*QUEUE_STATES)
+        counts = await asyncio.wait_for(queue.getJobCounts(*QUEUE_STATES), timeout=1.5)
     except Exception:
-        log.warning("stats: the run queue is not reachable", exc_info=True)
+        log.warning("stats: the run queue is not reachable", exc_info=False)
         return {"available": False}
     return {
         "available": True,

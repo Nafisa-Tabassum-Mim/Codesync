@@ -283,7 +283,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
         }
         setSocketError(
           e.code === 1006
-            ? 'Sync server unreachable. Make sure the backend is running on port 8000.'
+            ? 'Sync server unreachable. Make sure the backend is running on port 5000.'
             : `Connection closed (code ${e.code}). Retrying…`,
         )
         setStatus(wasLive ? 'reconnecting' : 'connecting')
