@@ -13,7 +13,13 @@ import { THEMES } from '../editor/constants.js'
 import { copyText, inviteUrl, joinRoom } from '../services/roomService'
 import { getRoomAccess } from '../services/accessService'
 import RoomInfoPanel from './RoomInfoPanel'
-import { getCurrentJoinRequest, getJoinRequests } from '../services/joinRequestService'
+import JoinRequestToast from './JoinRequestToast'
+import {
+  acceptJoinRequest,
+  getCurrentJoinRequest,
+  getJoinRequests,
+  rejectJoinRequest,
+} from '../services/joinRequestService'
 
 const AVATAR_COLORS = ['bg-orange-400', 'bg-sky-400', 'bg-amber-300', 'bg-blue-400']
 const DEFAULT_SETTINGS = { theme: 'codesync-dark', fontSize: 14 }
@@ -306,6 +312,36 @@ const Myroom = () => {
     }
   }, [status, checkPendingStatus])
 
+  // Owner: an Admit / Deny popup for each waiting join request
+  const closedJoinPopups = useRef(new Set())
+  const showJoinRequest = useCallback(
+    (req) => {
+      if (!req?.id || req.status && req.status !== 'pending') return
+      const toastId = `join-req-${req.id}`
+      if (closedJoinPopups.current.has(req.id) || toast.isActive(toastId)) return
+      toast(
+        ({ closeToast }) => (
+          <JoinRequestToast
+            request={req}
+            onAdmit={() =>
+              acceptJoinRequest(slug, req.id).then(() => toast.success(`${req.name} was admitted`))
+            }
+            onDeny={() => rejectJoinRequest(slug, req.id).then(() => toast.info(`${req.name} was denied`))}
+            onDone={closeToast}
+          />
+        ),
+        {
+          toastId,
+          autoClose: false,
+          closeOnClick: false,
+          draggable: false,
+          onClose: () => closedJoinPopups.current.add(req.id),
+        },
+      )
+    },
+    [slug],
+  )
+
   // Track pending join requests live for the room owner
   useEffect(() => {
     if (status !== 'ready' || !room?.is_owner) return undefined
@@ -313,7 +349,10 @@ const Myroom = () => {
     const refreshPending = () => {
       getJoinRequests(slug)
         .then((items) => {
-          if (!cancelled) setPendingCount(Array.isArray(items) ? items.length : 0)
+          if (cancelled) return
+          const list = Array.isArray(items) ? items : []
+          setPendingCount(list.length)
+          list.forEach(showJoinRequest)
         })
         .catch(() => {})
     }
@@ -323,24 +362,25 @@ const Myroom = () => {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [status, room?.is_owner, slug])
+  }, [status, room?.is_owner, slug, showJoinRequest])
 
   useEffect(() => {
     if (status !== 'ready' || !room?.is_owner || !live?.subscribe) return undefined
+    const recount = () =>
+      getJoinRequests(slug)
+        .then((items) => setPendingCount(Array.isArray(items) ? items.length : 0))
+        .catch(() => {})
     return live.subscribe((msg) => {
       if (msg.type === 'join_request' && msg.request) {
-        setPendingCount((c) => c + 1)
-        toast.info(
-          `${msg.request.name} (${msg.request.email}) requested to join as ${msg.request.requested_role || 'viewer'}`,
-          { toastId: `join-req-${msg.request.id}` },
-        )
+        showJoinRequest(msg.request)
+        recount()
       } else if (msg.type === 'join_request_resolved') {
-        getJoinRequests(slug)
-          .then((items) => setPendingCount(Array.isArray(items) ? items.length : 0))
-          .catch(() => {})
+        // admitted or denied here, in the Activity panel or in another tab
+        if (msg.request?.id) toast.dismiss(`join-req-${msg.request.id}`)
+        recount()
       }
     })
-  }, [status, room?.is_owner, live, slug])
+  }, [status, room?.is_owner, live, slug, showJoinRequest])
 
   useEffect(() => {
     if (!room) return
