@@ -57,7 +57,7 @@ export default function LineComments({ roomSlug, fileId, ydoc, ytext, editorHand
     const result = new Map()
     for (const item of roots) result.set(item.id, getCommentLine(ydoc, ytext, item))
     return result
-  }, [roots, ydoc, ytext, revision])
+  }, [roots, ydoc, ytext, revision]) // eslint-disable-line react-hooks/exhaustive-deps -- revision: the code changed, so the lines moved
 
   const startComment = useCallback((lineNumber) => {
     if (!online) { setError('Reconnecting...'); setOpen(true); return }
