@@ -101,16 +101,23 @@ async def create_or_get_pending(
         requested_role=requested_role,
         status="pending",
     )
+    room_id, user_id = room.id, user.id
     db.add(request)
     try:
         await db.commit()
         await db.refresh(request)
     except IntegrityError:
+        # The same person's other join call made the row a moment ago (React
+        # runs the join twice in dev). The rollback expires every loaded object,
+        # so room and user are loaded again before anything reads them.
         await db.rollback()
-        existing = await get_request(db, room.id, user.id)
+        for loaded in (room, user):
+            if loaded in db:
+                await db.refresh(loaded)
+        existing = await get_request(db, room_id, user_id)
         if existing is None or existing.status != "pending":
             raise
-        request = existing
+        return existing  # that other call already told the owner
 
     owner = await db.get(User, room.owner_id)
     owner_name = owner.name if owner else None
