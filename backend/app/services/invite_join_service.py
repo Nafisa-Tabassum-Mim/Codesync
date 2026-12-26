@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.room import Room, RoomMember
+from app.models.room_access import RoomRole
 from app.models.user import User
-from app.services import room_notes_service
+from app.services import access_service, member_service, room_notes_service
 
 SLUG_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 INVALID_INVITE_MESSAGE = "Invalid or expired invite link"
@@ -20,6 +21,10 @@ INVALID_INVITE_MESSAGE = "Invalid or expired invite link"
 class InvalidOrExpiredInviteError(Exception):
     def __init__(self, message: str = INVALID_INVITE_MESSAGE):
         super().__init__(message)
+
+
+class RemovedFromRoomError(Exception):
+    pass
 
 
 def parse_invite_link_slug(invite_link: str) -> str:
@@ -69,6 +74,14 @@ async def _member_counts(db: AsyncSession, room_ids: list[int]) -> dict[int, int
     return {room_id: count for room_id, count in rows.all()}
 
 
+def parse_invite_code(invite_link: str) -> str | None:
+    if not isinstance(invite_link, str) or "?" not in invite_link:
+        return None
+    parsed = urlparse(invite_link.strip())
+    codes = parse_qs(parsed.query).get("invite")
+    return codes[0].strip() if codes and codes[0].strip() else None
+
+
 def _serialize_room(
     room: Room,
     *,
@@ -78,6 +91,7 @@ def _serialize_room(
     description: str = "",
     joined_at=None,
     members: list[str] | None = None,
+    role: str = "editor",
 ) -> dict:
     return {
         "id": room.id,
@@ -91,14 +105,21 @@ def _serialize_room(
         "created_at": room.created_at,
         "joined_at": joined_at,
         "members": members or [],
+        "role": role,
     }
 
 
 async def join_room_via_invite_link(
-    db: AsyncSession, user: User, invite_link: str
+    db: AsyncSession,
+    user: User,
+    invite_link: str,
+    *,
+    invite: str | None = None,
+    password: str | None = None,
 ) -> dict:
     """Validate invite link, add user to RoomMember (Shared With Me), and return room details."""
     slug = parse_invite_link_slug(invite_link)
+    effective_invite = invite or parse_invite_code(invite_link)
 
     row = (
         await db.execute(
@@ -114,15 +135,15 @@ async def join_room_via_invite_link(
     is_owner = room.owner_id == user.id
     joined_at = room.created_at if is_owner else None
 
+    role, is_new = await access_service.admit(
+        db, room, user, invite=effective_invite, password=password
+    )
+
     if not is_owner:
-        existing = await db.scalar(
-            select(RoomMember).where(
-                RoomMember.room_id == room.id, RoomMember.user_id == user.id
-            )
-        )
-        if existing is None:
+        if is_new:
             member = RoomMember(room_id=room.id, user_id=user.id)
             db.add(member)
+            db.add(RoomRole(room_id=room.id, user_id=user.id, role=role))
             try:
                 await db.commit()
                 await db.refresh(member)
@@ -136,7 +157,12 @@ async def join_room_via_invite_link(
                 )
                 joined_at = existing.joined_at if existing else None
         else:
-            joined_at = existing.joined_at
+            existing = await db.scalar(
+                select(RoomMember).where(
+                    RoomMember.room_id == room.id, RoomMember.user_id == user.id
+                )
+            )
+            joined_at = existing.joined_at if existing else None
 
     counts = await _member_counts(db, [room.id])
     descriptions = await room_notes_service.get_descriptions_map(db, [room.id])
@@ -156,6 +182,7 @@ async def join_room_via_invite_link(
         description=descriptions.get(room.id, ""),
         joined_at=joined_at,
         members=[owner_name, *member_names.all()],
+        role=role,
     )
 
 

@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,7 +20,8 @@ _DUMMY_HASH = hash_password("not-a-real-password")
 
 
 async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
-    result = await db.execute(select(User).where(User.email == email.lower()))
+    normalized = str(email).strip().lower()
+    result = await db.execute(select(User).where(func.lower(User.email) == normalized))
     return result.scalar_one_or_none()
 
 
@@ -34,7 +35,7 @@ async def register_user(db: AsyncSession, data: RegisterRequest) -> User:
 
     user = User(
         name=data.name.strip(),
-        email=data.email.lower(),
+        email=str(data.email).strip().lower(),
         password_hash=hash_password(data.password),
     )
     db.add(user)

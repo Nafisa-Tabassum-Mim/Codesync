@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SessionLocal
 from app.models.room import Room, RoomMember
+from app.models.room_removed_member import RoomRemovedMember
 from app.models.user import User
 from app.services.room_doc import RoomDoc
 from app.services.room_generation import get_generation
@@ -51,6 +52,14 @@ async def authorize(db: AsyncSession, user: User, slug: str) -> Room:
     )
     if member_id is None:
         raise RoomForbidden()
+    removed = await db.scalar(
+        select(RoomRemovedMember.id).where(
+            RoomRemovedMember.room_id == room.id,
+            RoomRemovedMember.user_id == user.id,
+        )
+    )
+    if removed is not None:
+        raise RoomForbidden()
     return room
 
 
@@ -59,6 +68,8 @@ class Client:
     ws: WebSocket
     user_id: int
     name: str
+    role: str = "editor"
+    email: str = ""
 
 
 @dataclass
@@ -159,6 +170,48 @@ class CollabHub:
         if state and client in state.clients:
             state.clients.remove(client)
 
+    async def kick(self, slug: str, user) -> None:
+        """Close all open WebSocket tabs for `user` in room `slug` with code 4403."""
+        state = self._rooms.get(slug)
+        if not state:
+            return
+        user_id = getattr(user, "id", user)
+        targets = [c for c in list(state.clients) if c.user_id == user_id]
+        for client in targets:
+            self.leave(slug, client)
+            try:
+                await client.ws.close(code=4403)
+            except Exception:
+                pass
+
+    async def set_role(self, slug: str, user, role: str) -> None:
+        """Update `user`'s role on all open WebSocket tabs for `slug` immediately."""
+        state = self._rooms.get(slug)
+        if not state:
+            return
+        user_id = getattr(user, "id", user)
+        for client in list(state.clients):
+            if client.user_id == user_id:
+                client.role = role
+                try:
+                    await client.ws.send_json({"type": "role", "role": role})
+                except Exception:
+                    pass
+
+    async def notify_user(self, slug: str, user, message: dict) -> None:
+        """Send a room-specific real-time event only to one authenticated user."""
+        state = self._rooms.get(slug)
+        if not state:
+            return
+        user_id = getattr(user, "id", user)
+        payload = json.dumps(message)
+        for client in list(state.clients):
+            if client.user_id == user_id:
+                try:
+                    await client.ws.send_text(payload)
+                except Exception:
+                    self.leave(slug, client)
+
     async def _send_all(self, slug: str, send, exclude: Client | None) -> None:
         state = self._rooms.get(slug)
         if not state:
@@ -179,6 +232,12 @@ class CollabHub:
         """Yjs updates travel as binary frames."""
         await self._send_all(slug, lambda ws: ws.send_bytes(data), exclude)
 
+    def online_user_ids(self, slug: str) -> set[int]:
+        state = self._rooms.get(slug)
+        if not state:
+            return set()
+        return {c.user_id for c in state.clients}
+
     async def broadcast_presence(self, slug: str) -> None:
         state = self._rooms.get(slug)
         if not state:
@@ -189,6 +248,7 @@ class CollabHub:
                 "type": "presence",
                 "count": len(state.clients),
                 "users": sorted({c.name for c in state.clients}),
+                "user_ids": sorted({c.user_id for c in state.clients}),
             },
         )
 

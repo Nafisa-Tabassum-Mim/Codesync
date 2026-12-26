@@ -10,7 +10,7 @@ import {
 
 // Feature 9: offline edits kept on this device because the room was restored
 // while this browser was away. Shown above the editor until the user deletes them.
-export default function RecoveredEdits({ slug, ydoc, mainFileName, isLive }) {
+export default function RecoveredEdits({ slug, ydoc, mainFileName, isLive, isViewer = false }) {
   const [saved, setSaved] = useState(() => loadRecoveredEdits(slug))
   const [open, setOpen] = useState(true)
   const [message, setMessage] = useState('')
@@ -78,9 +78,11 @@ export default function RecoveredEdits({ slug, ydoc, mainFileName, isLive }) {
         device and not added to the room.
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={addAsFiles} className="flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-[#1a1208] hover:bg-amber-300">
-          <FilePlus2 size={13} /> Add as new files
-        </button>
+        {!isViewer && (
+          <button type="button" onClick={addAsFiles} className="flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-[#1a1208] hover:bg-amber-300">
+            <FilePlus2 size={13} /> Add as new files
+          </button>
+        )}
         <button type="button" onClick={download} className="flex items-center gap-1.5 rounded-lg border border-amber-300/40 px-3 py-1.5 text-xs text-amber-100 hover:bg-amber-400/10">
           <Download size={13} /> Download .zip
         </button>

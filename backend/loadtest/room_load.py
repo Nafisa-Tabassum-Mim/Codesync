@@ -355,7 +355,7 @@ async def run_test(args, base: str, origin: str, tag: str, users: int) -> int:
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Load test one CodeSync room.")
-    parser.add_argument("--base-url", default="http://localhost:8000", help="the backend (default %(default)s)")
+    parser.add_argument("--base-url", default="http://localhost:5000", help="the backend (default %(default)s)")
     parser.add_argument("--origin", default="http://localhost:5173", help="an origin in CORS_ORIGINS")
     parser.add_argument("--users", type=int, default=ROOM_LIMIT, help="people in the room, 2-20 (default 20)")
     parser.add_argument("--edits", type=int, default=10, help="edits each person makes (default 10)")

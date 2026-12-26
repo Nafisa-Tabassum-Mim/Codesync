@@ -29,6 +29,7 @@ import {
 import JoinRoomBox from './JoinRoomBox'
 import ActivityFeed from '../activity/ActivityFeed'
 import { getActivity } from '../services/activityService'
+import { getRoomAccess } from '../services/accessService'
 import RecentlyJoinedRooms from './RecentlyJoinedRooms'
 import RoomInfoPanel from './RoomInfoPanel'
 import SettingsTab from '../settings/SettingsTab'
@@ -259,14 +260,16 @@ const RoomRow = ({ room, onCopy, onDelete, onInfo }) => (
       >
         <Info size={16} />
       </button>
-      <button
-        type="button"
-        title="Copy invite link"
-        onClick={() => onCopy(room)}
-        className="rounded-lg border border-white/10 p-2 text-gray-300 hover:border-blue-400/50 hover:text-white"
-      >
-        <Copy size={16} />
-      </button>
+      {room.is_owner && (
+        <button
+          type="button"
+          title="Copy editor invite link"
+          onClick={() => onCopy(room)}
+          className="rounded-lg border border-white/10 p-2 text-gray-300 hover:border-blue-400/50 hover:text-white"
+        >
+          <Copy size={16} />
+        </button>
+      )}
       {room.is_owner && (
         <button
           type="button"
@@ -402,7 +405,8 @@ const Dashboard = () => {
       const room = await createRoom({ name: `${firstName}'s room`, language: 'javascript' })
       setMyRooms((rooms) => [room, ...rooms])
 
-      const link = inviteUrl(room.slug)
+      const access = await getRoomAccess(room.slug)
+      const link = `${inviteUrl(room.slug)}?invite=${encodeURIComponent(access.edit_code)}`
       if (await copyText(link)) {
         toast.success('New room created and invite link copied')
       } else {
@@ -416,10 +420,16 @@ const Dashboard = () => {
   }
 
   const handleCopy = async (room) => {
-    if (await copyText(inviteUrl(room.slug))) {
-      toast.success('Invite link copied')
-    } else {
-      toast.error('Could not copy the link')
+    try {
+      const access = await getRoomAccess(room.slug)
+      const link = `${inviteUrl(room.slug)}?invite=${encodeURIComponent(access.edit_code)}`
+      if (await copyText(link)) {
+        toast.success('Secret editor invite link copied')
+      } else {
+        toast.error('Could not copy the link')
+      }
+    } catch (err) {
+      toast.error(err.message || 'Could not load the room invitation')
     }
   }
 
@@ -633,8 +643,7 @@ const Dashboard = () => {
             </span>
             <h2 className="font-semibold">Invite your friends</h2>
             <p className="mt-1 text-sm text-gray-400">
-              Creates a new room and copies its invite link. Friends need an
-              account to join.
+              Creates a room and copies an editor invite link. Friends need an account and your approval to enter.
             </p>
             <button
               type="button"

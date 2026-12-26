@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
-from app.schemas.room import CreateRoomRequest, RoomResponse
-from app.services import room_service
+from app.schemas.room import CreateRoomRequest, JoinRoomRequest, RoomResponse
+from app.services import access_service, room_service
 from app.controllers import room_version_controller
 
 # every route needs a logged-in user (401 otherwise)
@@ -59,10 +60,37 @@ async def remove_room(
 @router.post("/{slug}/join", response_model=RoomResponse)
 async def join_room(
     slug: str,
+    payload: JoinRoomRequest | None = Body(default=None),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await room_service.join_room(db, user, slug)
+        return await room_service.join_room(
+            db,
+            user,
+            slug,
+            invite=payload.invite if payload else None,
+            password=payload.password if payload else None,
+        )
     except room_service.RoomNotFound:
         raise HTTPException(404, "Room not found")
+    except (
+        room_service.RoomRemoved,
+        access_service.AccessRemovedError,
+        access_service.PasswordRequiredError,
+        access_service.WrongPasswordError,
+    ) as exc:
+        raise HTTPException(403, str(exc))
+    except access_service.AccessPendingError as exc:
+        return JSONResponse(
+            status_code=202,
+            content={
+                "status": "pending",
+                "message": "Your request has been sent to the room owner. You can enter after approval.",
+                "request": exc.request,
+            },
+        )
+    except access_service.InvalidInviteError as exc:
+        raise HTTPException(404, str(exc))
+    except access_service.AccessRateLimitedError as exc:
+        raise HTTPException(429, str(exc))

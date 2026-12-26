@@ -25,3 +25,18 @@ async def activity_feed(
         return await room_events.list_feed(db, user, room_slug=room, limit=limit)
     except room_events.RoomNotFound:
         raise HTTPException(404, "Room not found")
+
+
+@router.get("/members")
+async def member_activity(
+    room: str | None = Query(default=None, max_length=64),
+    limit_per_member: int = Query(default=12, ge=1, le=30),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        return await room_events.list_member_activity(
+            db, user, room_slug=room, limit_per_member=limit_per_member
+        )
+    except room_events.RoomNotFound:
+        raise HTTPException(404, "Room not found")

@@ -14,7 +14,7 @@ import {
 import { listWorkspaceFolders } from './workspaceFolders.js'
 import { createWorkspaceZip } from './workspaceZip.js'
 
-function FileExplorer({ ydoc, mainFileName, selectedFileId, onSelectFile, canExport, roomSlug }) {
+function FileExplorer({ ydoc, mainFileName, selectedFileId, onSelectFile, canExport, roomSlug, isViewer = false }) {
   const [files, setFiles] = useState([])
   const importRef = useRef(null)
 
@@ -120,21 +120,27 @@ function FileExplorer({ ydoc, mainFileName, selectedFileId, onSelectFile, canExp
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">EXPLORER</h3>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => handleCreateFile()} title="Create file" aria-label="Create file" className="rounded p-1.5 hover:bg-white/10">
-            <FilePlus2 size={17} />
-          </button>
-          <button type="button" onClick={() => importRef.current?.click()} title="Import text file" aria-label="Import text file" className="rounded p-1.5 hover:bg-white/10">
-            <FileUp size={17} />
-          </button>
+          {!isViewer && (
+            <>
+              <button type="button" onClick={() => handleCreateFile()} title="Create file" aria-label="Create file" className="rounded p-1.5 hover:bg-white/10">
+                <FilePlus2 size={17} />
+              </button>
+              <button type="button" onClick={() => importRef.current?.click()} title="Import text file" aria-label="Import text file" className="rounded p-1.5 hover:bg-white/10">
+                <FileUp size={17} />
+              </button>
+            </>
+          )}
           <button type="button" onClick={handleExport} disabled={!canExport} title={canExport ? 'Export project ZIP' : 'Connect to export project ZIP'} aria-label="Export project ZIP" className="rounded p-1.5 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40">
             <Download size={17} />
           </button>
-          <input ref={importRef} type="file" className="hidden" accept=".txt,.py,.js,.jsx,.ts,.tsx,.java,.c,.h,.cpp,.hpp,.html,.css,.scss,.json,.md,.xml,.yaml,.yml,.sql,.sh,.bat,.ps1,.rb,.go,.rs,.php,.swift,.kt,.csv" onChange={handleImport} />
+          {!isViewer && (
+            <input ref={importRef} type="file" className="hidden" accept=".txt,.py,.js,.jsx,.ts,.tsx,.java,.c,.h,.cpp,.hpp,.html,.css,.scss,.json,.md,.xml,.yaml,.yml,.sql,.sh,.bat,.ps1,.rb,.go,.rs,.php,.swift,.kt,.csv" onChange={handleImport} />
+          )}
         </div>
       </div>
       <FolderTree ydoc={ydoc} files={files} selectedFileId={selectedFileId}
         onSelectFile={onSelectFile} onCreateFile={handleCreateFile}
-        onRenameFile={handleRename} onDeleteFile={handleDelete} onMoveFile={handleMove} />
+        onRenameFile={handleRename} onDeleteFile={handleDelete} onMoveFile={handleMove} isViewer={isViewer} />
       <p className="mb-2 text-xs text-slate-400">Shared files ({files.length})</p>
       <div className="min-h-0 space-y-1 overflow-auto">
         <button
@@ -155,15 +161,19 @@ function FileExplorer({ ydoc, mainFileName, selectedFileId, onSelectFile, canExp
               <FileCode2 size={16} className="shrink-0" />
               <span className="truncate">{file.name}</span>
             </button>
-            <button type="button" onClick={() => handleMove(file)} title={`Move ${file.name}`} aria-label={`Move ${file.name}`} className="shrink-0 rounded p-1 text-slate-300 hover:bg-white/10 hover:text-white">
-              <FolderInput size={13} />
-            </button>
-            <button type="button" onClick={() => handleRename(file)} title={`Rename ${file.name}`} aria-label={`Rename ${file.name}`} className="shrink-0 rounded p-1 text-slate-300 hover:bg-white/10 hover:text-white">
-              <Pencil size={13} />
-            </button>
-            <button type="button" onClick={() => handleDelete(file)} title={`Delete ${file.name}`} aria-label={`Delete ${file.name}`} className="mr-1 shrink-0 rounded p-1 text-slate-300 hover:bg-red-500/20 hover:text-red-300">
-              <Trash2 size={13} />
-            </button>
+            {!isViewer && (
+              <>
+                <button type="button" onClick={() => handleMove(file)} title={`Move ${file.name}`} aria-label={`Move ${file.name}`} className="shrink-0 rounded p-1 text-slate-300 hover:bg-white/10 hover:text-white">
+                  <FolderInput size={13} />
+                </button>
+                <button type="button" onClick={() => handleRename(file)} title={`Rename ${file.name}`} aria-label={`Rename ${file.name}`} className="shrink-0 rounded p-1 text-slate-300 hover:bg-white/10 hover:text-white">
+                  <Pencil size={13} />
+                </button>
+                <button type="button" onClick={() => handleDelete(file)} title={`Delete ${file.name}`} aria-label={`Delete ${file.name}`} className="mr-1 shrink-0 rounded p-1 text-slate-300 hover:bg-red-500/20 hover:text-red-300">
+                  <Trash2 size={13} />
+                </button>
+              </>
+            )}
           </div>
         ))}
       </div>
