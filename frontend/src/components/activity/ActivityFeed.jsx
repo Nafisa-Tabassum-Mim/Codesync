@@ -6,7 +6,7 @@ import { acceptJoinRequest, getPendingJoinRequests, rejectJoinRequest } from '..
 import ActivityList from './ActivityList.jsx'
 import MemberActivitySection from './MemberActivitySection.jsx'
 
-// Feature 13f: the dashboard's "Recent Activity" tab
+// #feature114 the dashboard's "Recent Activity" tab
 const ActivityFeed = ({ onOpenRoom }) => {
   const [room, setRoom] = useState('') // '' = all rooms
   const [reload, setReload] = useState(0)

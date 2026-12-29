@@ -91,7 +91,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     let retryAttempt = 0
     let leaving = false
 
-    // ---- offline editing (Feature 9): keep a copy of the room in this browser
+    // #feature116 offline editing: keep a copy of the room in this browser
     let persistence = null
     try {
       persistence = new IndexeddbPersistence(`codesync-room-${slug}`, ydoc)
@@ -291,7 +291,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       connect()
     }
 
-    // ---- the room was restored: load it, and keep edits the server never got
+    // #feature116 the room was restored: load it, and keep edits the server never got
     const dropLocalCopy = async (generation, keepAsRecovered) => {
       if (leaving) return
       leaving = true
@@ -318,7 +318,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       window.location.reload()
     }
 
-    // ---- going offline and back online
+    // #feature116 going offline and back online
     const goOffline = () => {
       clearTimeout(retryTimer)
       setStatus('offline')

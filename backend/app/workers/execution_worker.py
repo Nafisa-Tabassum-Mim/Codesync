@@ -28,6 +28,7 @@ async def _watch_for_cancel(redis, job_id: str, cancel_event: threading.Event) -
         await asyncio.sleep(CANCEL_CHECK_S)
 
 
+#feature112
 async def process(job, token) -> None:
     """BullMQ calls this for every job. `job.data` is what submit_job() queued."""
     data = job.data

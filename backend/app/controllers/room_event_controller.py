@@ -10,6 +10,7 @@ from app.services import room_events
 router = APIRouter(prefix="/api/activity", tags=["activity"])
 
 
+#feature114
 @router.get("")
 async def activity_feed(
     room: str | None = Query(default=None, max_length=64),

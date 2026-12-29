@@ -142,6 +142,7 @@ class _OutputCollector:
         return b"".join(self.parts[name])
 
 
+#feature112
 def _feed_stdin(stream, data: bytes) -> None:
     try:
         if data:
@@ -155,6 +156,7 @@ def _feed_stdin(stream, data: bytes) -> None:
             pass
 
 
+#feature111
 def run_process(
     args: list[str],
     stdin_data: bytes,
@@ -229,6 +231,7 @@ def run_process(
 # ---- Part 2: Docker
 
 
+#feature113
 def build_docker_args(name: str, runner: Runner, limits: ResourceLimits, code_dir: str) -> list[str]:
     return [
         DOCKER, "run", "-i",
@@ -297,6 +300,7 @@ def _ensure_image(image: str) -> None:
         _ready_images.add(image)
 
 
+#feature112
 def _run_sync(
     runner: Runner,
     limits: ResourceLimits,

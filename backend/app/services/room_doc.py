@@ -67,6 +67,7 @@ class RoomDoc:
             raise InvalidUpdate(str(exc)) from exc
         return self.doc.get_update(before)
 
+    #feature114
     def apply_tracked(self, update: bytes) -> tuple[bytes, list[tuple]]:
         """Like apply, and also returns which files the update changed."""
         self._names = self._file_names()  # a deleted file's name is gone after the update

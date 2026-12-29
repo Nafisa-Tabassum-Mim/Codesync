@@ -130,6 +130,7 @@ def clean_answer(text: str) -> str:
 
 # ---------------------------------------------------------------- Groq
 
+#feature115
 async def call_groq(messages: list[dict], *, transport: httpx.AsyncBaseTransport | None = None) -> str:
     """Send the prompt to Groq's OpenAI-compatible chat API and return the answer text."""
     body = {
@@ -178,6 +179,7 @@ async def _oldest_since(db: AsyncSession, since: datetime, user_id: int | None =
     return await db.scalar(query)
 
 
+#feature115
 async def reserve(db: AsyncSession, user: User, room: Room, language: str, now: datetime) -> tuple[AiExplanation, int]:
     """Save this request and count it; over the limit, remove it and refuse."""
     row = AiExplanation(room_id=room.id, user_id=user.id, language=language[:20], created_at=now)
@@ -201,6 +203,7 @@ async def reserve(db: AsyncSession, user: User, room: Room, language: str, now: 
     return row, settings.AI_EXPLAIN_PER_USER - used_by_user
 
 
+#feature115
 async def explain(
     db: AsyncSession,
     user: User,

@@ -10,6 +10,7 @@ def _new_id() -> str:
     return uuid.uuid4().hex
 
 
+#feature116
 async def get_generation(db: AsyncSession, room_id: int) -> str:
     """The room's current generation; a room that has none yet gets one."""
     row = await db.get(RoomGeneration, room_id)

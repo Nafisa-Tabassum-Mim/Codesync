@@ -47,6 +47,7 @@ class RunLimited(Exception):
         )
 
 
+#feature113
 async def check_and_count(redis: Redis, user_id: int, now: float | None = None) -> None:
     """Count one Run for this user, or raise RunLimited if it is not allowed now."""
     now = time.time() if now is None else now

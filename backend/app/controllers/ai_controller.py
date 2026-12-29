@@ -12,6 +12,7 @@ from app.services import collab_service
 router = APIRouter(prefix="/api/rooms", tags=["ai"])
 
 
+#feature115
 @router.post("/{slug}/explain", response_model=ExplainResponse)
 async def explain_error(
     slug: str,

@@ -47,6 +47,7 @@ def clean_detail(kind: str, detail: dict) -> dict:
     return {key: value for key, value in out.items() if value is not None}
 
 
+#feature114
 async def record_event(db: AsyncSession, room_id: int, user_id: int, kind: str, detail: dict) -> None:
     """Add an event (the caller commits) and drop the room's oldest past the limit."""
     if kind not in KINDS:
@@ -109,6 +110,7 @@ def _iso(moment: datetime) -> str:
     return moment.isoformat()
 
 
+#feature114
 async def list_feed(db: AsyncSession, user: User, room_slug: str | None = None, limit: int = 50) -> dict:
     """Newest first: the events of every room the user owns or has joined (or one room)."""
     limit = max(1, min(limit, MAX_FEED))

@@ -12,7 +12,7 @@ import {
   splitAnswer,
 } from './aiExplain.js'
 
-// Feature 26: "Explain this error" under a failed run; only the asker sees the answer
+// #feature115 "Explain this error" under a failed run; only the asker sees the answer
 const AiExplain = ({ roomSlug, language, editorRef, result, isActive, isOffline }) => {
   // the answer belongs to one result: a new run hides it (no effect needed)
   const [state, setState] = useState({ forResult: null, answer: null, error: null, remaining: null })

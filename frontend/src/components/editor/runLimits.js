@@ -1,4 +1,4 @@
-// Feature 13a: the Run limits, as the backend applies them.
+// #feature113 the Run limits, as the backend applies them
 
 export const MAX_CODE_CHARS = 50_000 // execution_service.MAX_CODE
 export const SIZE_WARNING_CHARS = 40_000 // show the counter from here on
