@@ -2,6 +2,42 @@
 
 CodeSync is a browser-based code editor for running Python, JavaScript, TypeScript, and Java. The React frontend sends code to a FastAPI backend, which runs it in an isolated Docker container.
 
+## Team
+
+CSE470 (Software Engineering), Section 10, Group 3, Fall 2026, BRAC University
+
+| Name | Student ID | GitHub |
+|---|---|---|
+| Dania Siddique | 24241088 | [dania-siddique](https://github.com/dania-siddique) |
+| Mohsina Zabin | 22101360 | [mohsinazabin-pixel](https://github.com/mohsinazabin-pixel) |
+| Nafisa Tabassum | 23301207 | [Nafisa-Tabassum-Mim](https://github.com/Nafisa-Tabassum-Mim) |
+| Sarida Islam | 22201065 | [Sarida-Adity](https://github.com/Sarida-Adity) |
+
+## Class diagram
+
+### Version 1 (planned design)
+
+![Class diagram, version 1](backend/docs/class-diagram-v1.jpg)
+
+### Final version (as built)
+
+![Class diagram, final version](backend/docs/class-diagram-final.png)
+
+The source of the final diagram is [backend/docs/class-diagram-final.mmd](backend/docs/class-diagram-final.mmd) (Mermaid).
+
+### What changed from version 1
+
+- **Workspace, CodeFile, YjsDocument:** all files of a room live in one shared Yjs document. The server keeps open rooms live in `CollabHub` and saves the document as a `RoomSnapshot`; there is no separate table per file.
+- **RoomInvitation** (token, expiry, max uses) became **RoomAccess**: one edit link and one view link per room, an optional password, and approval. Every new person sends a **RoomJoinRequest** that the owner approves or rejects.
+- **RoomMembership** was split into **RoomMember** (who is in the room) and **RoomRole** (editor or viewer). The owner is `Room.ownerId`. **RoomRemovedMember** stops a removed person from coming back until the owner allows it.
+- **Presence** is not stored: who is online and where their cursor is goes through `CollabHub` and Yjs awareness, in memory only.
+- **VersionSnapshot** became **RoomVersion** (saved versions that can be restored).
+- Chat and the activity log moved out of `Room` into their own classes, **RoomMessage** and **RoomEvent**.
+- **ExecutionRunner / DockerExecutionRunner** became one **Runner** per language that runs in Docker; **ResourcePolicy** became **ResourceLimits** (CPU, memory, processes, time, output), with the per-user job and rate limits kept in Redis. An **ExecutionWorker** takes jobs from the Redis queue.
+- New classes for features added later: **RoomComment** (line comments with replies), **Snippet**, **AiExplanation** (Explain this error), **RoomNote** (room description), **RoomActivity** (last used, for clean-up).
+- **CodeEditor** is part of the React frontend, so it is not in the backend class diagram.
+- IDs are integers, and each room has an unguessable `slug` for its link.
+
 ## Requirements
 
 - Git
