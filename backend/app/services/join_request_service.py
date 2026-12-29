@@ -24,6 +24,10 @@ class JoinRequestRejected(Exception):
     pass
 
 
+class NotRoomOwner(Exception):
+    pass
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -64,6 +68,31 @@ async def get_request(
         )
         .order_by(RoomJoinRequest.requested_at.desc(), RoomJoinRequest.id.desc())
         .limit(1)
+    )
+
+
+async def get_owner_room(db: AsyncSession, owner: User, slug: str) -> Room:
+    """The room, if this user owns it. Only the owner may review join requests."""
+    room = await db.scalar(select(Room).where(Room.slug == slug))
+    if room is None:
+        raise JoinRequestNotFound("Room not found")
+    if room.owner_id != owner.id:
+        raise NotRoomOwner("Only the room owner can review join requests")
+    return room
+
+
+async def get_own_request(db: AsyncSession, user: User, slug: str) -> dict:
+    """What happened to this user's own latest request to join the room."""
+    room = await db.scalar(select(Room).where(Room.slug == slug))
+    if room is None:
+        raise JoinRequestNotFound("Room not found")
+    request = await get_request(db, room.id, user.id)
+    if request is None:
+        return {"status": "none"}
+    requester = await db.get(User, request.user_id)
+    owner = await db.get(User, room.owner_id)
+    return serialize_request(
+        request, room, requester, owner_name=owner.name if owner else None
     )
 
 
@@ -131,6 +160,26 @@ async def create_or_get_pending(
         },
     )
     return request
+
+
+async def list_all_pending(db: AsyncSession, owner: User) -> list[dict]:
+    """Pending requests for every room this user owns, oldest first."""
+    rows = (
+        await db.execute(
+            select(RoomJoinRequest, Room, User)
+            .join(Room, Room.id == RoomJoinRequest.room_id)
+            .join(User, User.id == RoomJoinRequest.user_id)
+            .where(
+                Room.owner_id == owner.id,
+                RoomJoinRequest.status == "pending",
+            )
+            .order_by(RoomJoinRequest.requested_at.asc())
+        )
+    ).all()
+    return [
+        serialize_request(request, room, requester, owner_name=owner.name)
+        for request, room, requester in rows
+    ]
 
 
 async def list_pending(db: AsyncSession, owner: User, room: Room) -> list[dict]:

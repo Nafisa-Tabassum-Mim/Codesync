@@ -28,6 +28,7 @@ The source of the final diagram is [backend/docs/class-diagram-final.mmd](backen
 ## Requirements
 
 - Git
-- Node.js and npm
-- Python 3.10 or newer
+- Node.js 22.13 or newer, with npm
+- Python 3.11 or newer
 - Docker Desktop (Windows/macOS) or Docker Engine (Linux), running locally
+- Redis, running in Docker (used by Run Code)
