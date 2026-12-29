@@ -1,8 +1,10 @@
 """Joining again after leaving a room, or after being removed and allowed back."""
 import asyncio
 
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app import models  # noqa: F401  (registers tables)
@@ -21,15 +23,20 @@ from app.models.user import User
 SLUG = "again-room"
 LINK = f"http://localhost:5173/room/{SLUG}?invite=edit-code"
 
+both_databases = pytest.mark.parametrize("one_row_per_person", [False, True], ids=["sqlite", "mysql"])
+
 
 def _run(coro):
     return asyncio.run(coro)
 
 
-async def _setup():
+async def _setup(one_row_per_person):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if one_row_per_person:  # MySQL ignores the "only pending rows" part of this unique index
+            await conn.execute(text("DROP INDEX uq_room_join_pending"))
+            await conn.execute(text("CREATE UNIQUE INDEX uq_room_join_pending ON room_join_requests (room_id, user_id)"))
     Session = async_sessionmaker(engine, expire_on_commit=False)
 
     async with Session() as db:
@@ -72,12 +79,13 @@ async def _ask_and_admit(client, current, owner, asker):
     return request_id
 
 
-def test_removed_then_allowed_back_asks_again_on_both_join_paths():
+@both_databases
+def test_removed_then_allowed_back_asks_again_on_both_join_paths(one_row_per_person):
     async def scenario():
-        engine, app, current, owner, asker = await _setup()
+        engine, app, current, owner, asker = await _setup(one_row_per_person)
         try:
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-                first_id = await _ask_and_admit(client, current, owner, asker)
+                await _ask_and_admit(client, current, owner, asker)
 
                 current["user"] = owner
                 removed = await client.delete(f"/api/rooms/{SLUG}/members/{asker.id}")
@@ -90,7 +98,6 @@ def test_removed_then_allowed_back_asks_again_on_both_join_paths():
                 via_box = await client.post("/api/rooms/join-invite", json={"invite_link": LINK})
                 assert via_box.status_code == 202, via_box.text
                 new_id = via_box.json()["request"]["id"]
-                assert new_id != first_id
 
                 # the room link gives the same new request, not a second one
                 via_link = await client.post(f"/api/rooms/{SLUG}/join", json={"invite": "edit-code"})
@@ -117,9 +124,10 @@ def test_removed_then_allowed_back_asks_again_on_both_join_paths():
     _run(scenario())
 
 
-def test_left_the_room_then_asks_again():
+@both_databases
+def test_left_the_room_then_asks_again(one_row_per_person):
     async def scenario():
-        engine, app, current, owner, asker = await _setup()
+        engine, app, current, owner, asker = await _setup(one_row_per_person)
         try:
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
                 await _ask_and_admit(client, current, owner, asker)
@@ -136,9 +144,10 @@ def test_left_the_room_then_asks_again():
     _run(scenario())
 
 
-def test_denied_person_gets_403_not_500_on_both_join_paths():
+@both_databases
+def test_denied_person_gets_403_not_500_on_both_join_paths(one_row_per_person):
     async def scenario():
-        engine, app, current, owner, asker = await _setup()
+        engine, app, current, owner, asker = await _setup(one_row_per_person)
         try:
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
                 current["user"] = asker

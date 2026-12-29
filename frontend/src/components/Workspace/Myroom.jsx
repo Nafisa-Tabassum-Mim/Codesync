@@ -317,7 +317,8 @@ const Myroom = () => {
     (req) => {
       if (!req?.id || req.status && req.status !== 'pending') return
       const toastId = `join-req-${req.id}`
-      if (closedJoinPopups.current.has(req.id) || toast.isActive(toastId)) return
+      const asked = `${req.id} ${req.requested_at}` // asking again keeps the id but has a new time
+      if (closedJoinPopups.current.has(asked) || toast.isActive(toastId)) return
       toast(
         ({ closeToast }) => (
           <JoinRequestToast
@@ -334,7 +335,7 @@ const Myroom = () => {
           autoClose: false,
           closeOnClick: false,
           draggable: false,
-          onClose: () => closedJoinPopups.current.add(req.id),
+          onClose: () => closedJoinPopups.current.add(asked),
         },
       )
     },
