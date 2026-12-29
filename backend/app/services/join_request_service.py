@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -121,6 +121,10 @@ async def create_or_get_pending(
                 "Your previous join request was rejected. You cannot enter this room."
             )
         # "approved" but no longer a member: they ask again and the owner decides again
+        if not await _ask_again(db, latest, invite_type, requested_role):
+            return latest  # their other join call already told the owner
+        await _tell_owner(db, room, user, latest)
+        return latest
 
     request = RoomJoinRequest(
         room_id=room.id,
@@ -145,6 +149,33 @@ async def create_or_get_pending(
             raise
         return existing  # that other call already told the owner
 
+    await _tell_owner(db, room, user, request)
+    return request
+
+
+async def _ask_again(
+    db: AsyncSession, request: RoomJoinRequest, invite_type: str, requested_role: str
+) -> bool:
+    """Reopen the person's old request, because MySQL allows only one row per person and room."""
+    reopened = await db.execute(
+        update(RoomJoinRequest)
+        .where(RoomJoinRequest.id == request.id, RoomJoinRequest.status == "approved")
+        .values(
+            invite_type=invite_type,
+            requested_role=requested_role,
+            status="pending",
+            requested_at=utcnow(),
+            reviewed_at=None,
+            reviewed_by=None,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+    await db.refresh(request)
+    return reopened.rowcount == 1
+
+
+async def _tell_owner(db: AsyncSession, room: Room, user: User, request: RoomJoinRequest) -> None:
     owner = await db.get(User, room.owner_id)
     owner_name = owner.name if owner else None
     await hub.notify_user(
@@ -155,7 +186,6 @@ async def create_or_get_pending(
             "request": serialize_request(request, room, user, owner_name=owner_name),
         },
     )
-    return request
 
 
 async def list_all_pending(db: AsyncSession, owner: User) -> list[dict]:
