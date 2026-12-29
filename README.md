@@ -144,7 +144,6 @@ The backend listens on `http://127.0.0.1:5000`, proxied from `/api` (and `/api/w
 
 ```text
 backend/    FastAPI API and Docker-based code runner
-database/   Database-related project files
 frontend/   React application built with Vite
 ```
 
