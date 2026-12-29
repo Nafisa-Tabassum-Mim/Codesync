@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Code2, Mail } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
+import { REPO_URL } from '../../siteLinks.js'
 
 const columns = [
   {
@@ -39,12 +41,14 @@ const LinkedinIcon = () => (
 )
 
 const socials = [
-  { label: 'GitHub', href: 'https://github.com/', icon: <GithubIcon /> },
+  { label: 'GitHub', href: REPO_URL, icon: <GithubIcon /> },
   { label: 'LinkedIn', href: 'https://linkedin.com/', icon: <LinkedinIcon /> },
   { label: 'Email', href: 'mailto:hello@codesync.dev', icon: <Mail size={18} /> },
 ]
 
 const Footer = () => {
+  const { user } = useAuth()
+
   return (
     <footer className="relative z-10 border-t border-white/10 bg-[#070611]/80 backdrop-blur">
       <div className="mx-auto max-w-7xl px-6 py-14">
@@ -87,7 +91,8 @@ const Footer = () => {
                       to={l.to}
                       className="text-sm text-gray-400 transition hover:text-orange-200"
                     >
-                      {l.label}
+                      {/* the editor needs an account: say so before the click */}
+                      {l.to === '/dashboard' && !user ? 'Editor (log in)' : l.label}
                     </Link>
                   </li>
                 ))}

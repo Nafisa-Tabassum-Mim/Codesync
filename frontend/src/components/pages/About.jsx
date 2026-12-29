@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, ExternalLink, Lightbulb, ShieldCheck, Users, Zap } from 'lucide-react'
+import { REPO_URL } from '../../siteLinks.js'
 
 const stats = [
-    { value: '22+', label: 'Features planned' },
-    { value: '10+', label: 'Languages supported' },
+    { value: '20', label: 'People per room' },
+    { value: '4', label: 'Languages: Python, JavaScript, TypeScript, Java' },
     { value: '<100ms', label: 'Target sync latency' },
     { value: '100%', label: 'Isolated code runs' },
 ]
@@ -32,9 +33,10 @@ const values = [
 ]
 
 const team = [
-    { name: 'Your Name', role: 'Founder and Developer', color: 'bg-orange-300' },
-    { name: 'Teammate', role: 'Backend Engineer', color: 'bg-sky-400' },
-    { name: 'Teammate', role: 'Designer', color: 'bg-orange-300' },
+    { name: 'Dania Siddique', role: 'Developer', color: 'bg-orange-300' },
+    { name: 'Mohsina Zabin', role: 'Developer', color: 'bg-sky-400' },
+    { name: 'Nafisa Tabassum', role: 'Developer', color: 'bg-orange-300' },
+    { name: 'Sarida Islam', role: 'Developer', color: 'bg-sky-400' },
 ]
 
 const About = () => {
@@ -119,7 +121,7 @@ const About = () => {
                 {/* team */}
                 <section className="mt-20">
                     <h2 className="mb-6 text-2xl font-bold">The team</h2>
-                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                         {team.map((m, i) => (
                             <div
                                 key={i}
@@ -153,7 +155,7 @@ const About = () => {
                             <ArrowRight size={18} /> Get Started Free
                         </Link>
                         <a
-                            href="https://github.com/"
+                            href={REPO_URL}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-2 rounded-lg border border-orange-300/60 px-6 py-3 text-white hover:bg-orange-300/10"
