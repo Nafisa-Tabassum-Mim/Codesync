@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight, ExternalLink, Lightbulb, ShieldCheck, Users, Zap } from 'lucide-react'
 import { REPO_URL } from '../../siteLinks.js'
 
@@ -40,6 +41,15 @@ const team = [
 ]
 
 const About = () => {
+    const { hash } = useLocation()
+
+    // Footer -> Contact opens /about#contact: go straight down to the contact box
+    useEffect(() => {
+        if (hash === '#contact') {
+            document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+    }, [hash])
+
     return (
         <div className="relative min-h-screen overflow-hidden bg-[#070611] text-white">
             <div className="pointer-events-none absolute -left-40 top-20 h-96 w-96 rounded-full bg-orange-500/25 blur-3xl" />
@@ -142,7 +152,7 @@ const About = () => {
                 </section>
 
                 {/* contact / cta */}
-                <div className="mt-20 rounded-2xl border border-orange-300/30 bg-gradient-to-r from-orange-400/20 to-orange-400/20 px-6 py-12 text-center">
+                <div id="contact" className="mt-20 scroll-mt-8 rounded-2xl border border-orange-300/30 bg-gradient-to-r from-orange-400/20 to-orange-400/20 px-6 py-12 text-center">
                     <h2 className="text-3xl font-bold">Want to get in touch?</h2>
                     <p className="mt-2 text-gray-300">
                         Questions, feedback, or ideas? We would love to hear from you.
