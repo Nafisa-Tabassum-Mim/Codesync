@@ -78,7 +78,6 @@ const MemberActivitySection = ({
   loading = false,
   error = '',
   showRoom = false,
-  compact = false,
   onChanged,
   onOpenRoom,
   defaultView = 'both', // 'table' | 'panels' | 'both'
