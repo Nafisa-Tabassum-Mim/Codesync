@@ -1,7 +1,4 @@
-"""Feature 12: one press of Run Code. Kept in Redis for an hour, not in the database.
-
-queued -> running -> completed, failed or cancelled
-"""
+"""Feature 12: one press of Run Code, kept in Redis for an hour."""
 from __future__ import annotations
 
 import json

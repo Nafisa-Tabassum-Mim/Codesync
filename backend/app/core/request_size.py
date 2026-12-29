@@ -1,7 +1,4 @@
-"""Feature 13a: refuses a Run request that is too big before it is loaded into memory.
-
-The rest of it is still read (and thrown away), so the browser gets our message.
-"""
+"""Feature 13a: refuses a Run request that is too big."""
 import json
 
 from app.services.execution_service import CODE_TOO_LARGE_MESSAGE, MAX_RUN_REQUEST_BYTES

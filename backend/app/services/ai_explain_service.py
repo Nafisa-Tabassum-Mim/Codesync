@@ -1,7 +1,4 @@
-"""Feature 26: asks an AI model (Groq) why a run failed, with a limit per user and per day.
-
-The code and the output are sent to Groq and not stored here.
-"""
+"""Feature 26: asks an AI model (Groq) why a run failed."""
 from __future__ import annotations
 
 import math
@@ -182,10 +179,7 @@ async def _oldest_since(db: AsyncSession, since: datetime, user_id: int | None =
 
 
 async def reserve(db: AsyncSession, user: User, room: Room, language: str, now: datetime) -> tuple[AiExplanation, int]:
-    """Save this request, then count: over a limit, remove it and refuse.
-
-    Returns the row and how many requests the user has left.
-    """
+    """Save this request and count it; over the limit, remove it and refuse."""
     row = AiExplanation(room_id=room.id, user_id=user.id, language=language[:20], created_at=now)
     db.add(row)
     await db.commit()

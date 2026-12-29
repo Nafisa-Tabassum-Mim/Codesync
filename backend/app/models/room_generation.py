@@ -11,8 +11,7 @@ def utcnow() -> datetime:
 
 
 class RoomGeneration(Base):
-    """Feature 9: which copy of the room browsers should have. It changes only when a
-    version is restored, so old offline edits are not merged into the restored room."""
+    """Feature 9: changes when a version is restored, so old offline edits are not merged in."""
 
     __tablename__ = "room_generations"
 

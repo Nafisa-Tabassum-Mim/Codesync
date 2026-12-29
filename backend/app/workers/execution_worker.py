@@ -1,7 +1,4 @@
-"""Feature 12: the worker. Takes runs out of the queue and runs each in its own container.
-
-Start it from backend/ in its own terminal: python -m app.workers.execution_worker
-"""
+"""Feature 12: the worker. Takes runs out of the queue and runs them."""
 from __future__ import annotations
 
 import asyncio
@@ -40,8 +37,7 @@ async def process(job, token) -> None:
         if not await job_service.mark_running(redis, job_id):
             record = await job_service.load_job(redis, job_id)
             if record is not None and record.status == JobStatus.RUNNING:
-                # BullMQ gave us this job again because a worker crashed while
-                # running it. Do not run someone's code twice; report it instead.
+                # a worker crashed during this run: report it, do not run the code twice
                 await job_service.mark_failed(
                     redis,
                     job_id,

@@ -1,6 +1,4 @@
-"""Feature 13a: a user may run code 10 times a minute. Reaching that limit 3 times
-in 5 minutes pauses Run for 2 minutes.
-"""
+"""Feature 13a: 10 runs a minute, and a 2 minute pause after hitting that 3 times."""
 from __future__ import annotations
 
 import math
@@ -58,8 +56,7 @@ async def check_and_count(redis: Redis, user_id: int, now: float | None = None) 
     if until is not None and float(until) > now:
         raise RunLimited(math.ceil(float(until) - now), cooldown=True)
 
-    # 2. add this run first and count afterwards, in one transaction, so two
-    #    clicks at the same moment cannot both slip under the limit
+    # 2. add this run first, then count, so two quick clicks cannot both get through
     key = runs_key(user_id)
     member = f"{now}:{uuid.uuid4().hex}"
     async with redis.pipeline(transaction=True) as pipe:

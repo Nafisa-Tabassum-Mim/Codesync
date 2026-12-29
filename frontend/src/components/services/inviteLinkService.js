@@ -80,8 +80,7 @@ export function mergeRecentlyJoined(sharedRooms = [], localRooms = getRecentlyJo
   for (const room of localRooms) {
     if (!room?.slug) continue
     const prev = bySlug.get(room.slug)
-    // show only rooms the server says you are still in; the browser copy just
-    // adds when you last opened each one
+    // show only rooms the server says you are still in
     if (!prev) continue
     const localTime = new Date(room.last_joined_at || 0).getTime()
     const prevTime = new Date(prev.last_joined_at || 0).getTime()

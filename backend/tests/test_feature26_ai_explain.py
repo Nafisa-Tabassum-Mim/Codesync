@@ -297,8 +297,7 @@ def test_daily_limit_protects_the_shared_free_quota():
 
 
 def test_a_request_counts_itself_after_requests_already_saved():
-    """Write first, count afterwards: a request that arrives while two others
-    were just saved sees them and is refused (the same idea as Run in 13a)."""
+    """A request that arrives while two others were just saved is refused."""
     fake = FakeGroq()
 
     async def test(sessions, app, current):

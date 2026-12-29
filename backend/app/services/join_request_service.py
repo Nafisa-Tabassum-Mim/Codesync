@@ -135,8 +135,7 @@ async def create_or_get_pending(
         await db.commit()
         await db.refresh(request)
     except IntegrityError:
-        # the same person's other join call made this row a moment ago;
-        # the rollback clears loaded objects, so load room and user again
+        # the same person's other join call made this row a moment ago
         await db.rollback()
         for loaded in (room, user):
             if loaded in db:

@@ -1,5 +1,4 @@
-// Where to go after logging in or signing up: the page they tried to open,
-// with its ?query, because a room link carries its invite code there.
+// Where to go after logging in: the page they tried to open, with its invite code
 export function returnPath(state, fallback) {
   const from = state?.from
   // a path on this site only ("//host" would be another site)

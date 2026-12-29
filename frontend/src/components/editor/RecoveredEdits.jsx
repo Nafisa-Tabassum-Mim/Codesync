@@ -8,8 +8,7 @@ import {
   loadRecoveredEdits,
 } from './recoveredEdits.js'
 
-// Feature 9: offline edits kept on this device because the room was restored
-// while this browser was away. Shown above the editor until the user deletes them.
+// Feature 9: shows offline edits that were kept because the room was restored
 export default function RecoveredEdits({ slug, ydoc, mainFileName, isLive, isViewer = false }) {
   const [saved, setSaved] = useState(() => loadRecoveredEdits(slug))
   const [open, setOpen] = useState(true)

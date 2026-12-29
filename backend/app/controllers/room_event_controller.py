@@ -1,8 +1,4 @@
-"""Activity feed route (Feature 13f).
-
-    GET /api/activity               events from every room you own or joined
-    GET /api/activity?room=<slug>   events from one of those rooms
-"""
+"""Feature 13f: the activity feed, for all your rooms or for one of them."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 

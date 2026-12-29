@@ -1,7 +1,4 @@
-"""Feature 13f: the activity feed. Records what people change in a room and lists it.
-
-Only people in the room can see it. Runs are not recorded.
-"""
+"""Feature 13f: records what people change in a room and lists it."""
 from __future__ import annotations
 
 import logging
@@ -70,8 +67,7 @@ async def record_event(db: AsyncSession, room_id: int, user_id: int, kind: str, 
 
 
 async def record_edit(db: AsyncSession, room_id: int, user_id: int, file: str) -> None:
-    """"Dania edited main.py": if she already has a row for this file from the
-    last EDIT_SESSION, move it to now instead of adding another (the caller commits)."""
+    """Editing the same file again within EDIT_SESSION moves the old row up instead of adding one."""
     now = utcnow()
     recent = (
         await db.scalars(

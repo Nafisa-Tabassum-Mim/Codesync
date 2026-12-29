@@ -1,6 +1,4 @@
-// Feature 13f: how one activity feed item reads, e.g.
-//   "Nafisa edited main.py"
-//   "You renamed helper.py to utils.py"
+// Feature 13f: the text of one activity row, e.g. "Nafisa edited main.py"
 
 const LANGUAGE_NAMES = {
   python: 'Python',

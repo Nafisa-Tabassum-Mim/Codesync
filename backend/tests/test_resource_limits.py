@@ -1,5 +1,4 @@
-"""Feature 11: per-language limits, the docker flags that apply them,
-which limit stopped a program, and the message the user sees."""
+"""Feature 11: limits per language, and which limit stopped a program."""
 import pytest
 
 from app.services.execution_service import RUNNERS, build_docker_args
@@ -40,8 +39,7 @@ def test_java_gets_more_resources():
 
 
 def test_total_time_is_longer_than_cpu_time_at_the_cpu_share():
-    # a busy loop must reach the CPU-time limit before the total-time limit,
-    # otherwise the user would always see "Time limit" for an infinite loop
+    # an infinite loop must hit the CPU limit before the total time limit
     for language in RUNNERS:
         limits = limits_for(language)
         assert limits.cpu_time_s / limits.cpus < limits.wall_time_s

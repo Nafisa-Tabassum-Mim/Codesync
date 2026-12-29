@@ -1,7 +1,4 @@
-"""Feature 13f: turns changes in a room into activity feed rows.
-
-Typing is saved at most once every 30 seconds per person and file.
-"""
+"""Feature 13f: turns changes in a room into activity feed rows."""
 from __future__ import annotations
 
 import time

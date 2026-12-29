@@ -10,8 +10,7 @@ export function isSaveShortcut(e) {
   return (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key?.toLowerCase() === 's'
 }
 
-// A name that is safe to save on any computer: no folders, no characters
-// Windows refuses, and never empty.
+// A file name that is safe on any computer
 export function safeFileName(name, fallback = 'main.txt') {
   const cleaned = String(name ?? '')
     .split(/[\\/]/)

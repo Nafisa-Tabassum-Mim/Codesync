@@ -6,8 +6,7 @@ from app.core.config import settings
 
 
 def enable_sqlite_foreign_keys(engine: AsyncEngine) -> None:
-    """SQLite ignores ON DELETE CASCADE unless this is switched on for every connection.
-    MySQL always enforces it."""
+    """SQLite ignores ON DELETE CASCADE unless this is switched on."""
     if engine.dialect.name != "sqlite":
         return
 

@@ -1,7 +1,4 @@
-"""Feature 20: puts 20 people in one room, has them type and press Run, and checks it all works.
-
-Start the backend and the worker, then from backend/: python -m tests.loadtest.room_load
-"""
+"""Feature 20: 20 people in one room type and press Run at the same time."""
 from __future__ import annotations
 
 import argparse
@@ -173,8 +170,7 @@ async def wait_for_everyone(people: list[Person], sent: dict, timeout: float) ->
 
 
 async def admit(owner: Person, slug: str, people: list[Person]) -> None:
-    """Let people in the way the app does: they open the owner's edit link,
-    which sends a join request, and the owner accepts every request."""
+    """People open the edit link and the owner accepts each request."""
     if not people:
         return
     code = (await owner.http.get(f"/api/rooms/{slug}/access")).raise_for_status().json()["edit_code"]

@@ -12,8 +12,7 @@ export function codeTooLargeMessage(chars) {
   return `Code too large: ${chars.toLocaleString('en-US')} characters (${MAX_CODE_CHARS.toLocaleString('en-US')} maximum)`
 }
 
-// The run limit's 429 answer, or null for any other error (the 2-job quota is
-// a 429 too, but it has no retryAfter and needs no countdown).
+// The run limit's 429 answer, or null for any other error
 export function readRunLimit(error, now = Date.now()) {
   const detail = error?.response?.data?.detail
   if (error?.response?.status !== 429 || !detail || typeof detail !== 'object') return null

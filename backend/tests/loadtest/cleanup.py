@@ -1,7 +1,4 @@
-"""Feature 20: deletes the accounts the load test made, and no others.
-
-From backend/: python -m tests.loadtest.cleanup
-"""
+"""Feature 20: deletes the accounts the load test made, and no others."""
 from __future__ import annotations
 
 import asyncio

@@ -1,5 +1,4 @@
 // Feature 9: offline edits kept on this device because the room was restored
-// meanwhile. The user can add them back or delete them.
 import * as Y from 'yjs'
 import { createWorkspaceFile } from './workspaceFiles.js'
 import { createWorkspaceZip } from './workspaceZip.js'

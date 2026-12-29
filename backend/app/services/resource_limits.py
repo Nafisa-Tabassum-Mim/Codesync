@@ -1,6 +1,4 @@
-"""Feature 11: the limits for each language, the Docker flags that apply them,
-and which limit (if any) stopped a run.
-"""
+"""Feature 11: the limits for each language, and which one stopped a run."""
 from __future__ import annotations
 
 import re
@@ -148,10 +146,7 @@ def classify(
     oom_killed: bool = False,
     cancelled: bool = False,
 ) -> tuple[Verdict, str]:
-    """Decide why the program stopped. Returns (verdict, message for the user).
-
-    Our own stops are checked first, because `docker kill` also gives exit code 137.
-    """
+    """Decide why the program stopped. Returns (verdict, message for the user)."""
     if cancelled:
         verdict = Verdict.CANCELLED
     elif output_exceeded:

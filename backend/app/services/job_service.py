@@ -1,7 +1,4 @@
-"""Feature 12: the job queue behind Run Code.
-
-The web server puts a run in the queue; the worker takes it out and runs it.
-"""
+"""Feature 12: the job queue behind Run Code."""
 from __future__ import annotations
 
 import json
@@ -28,8 +25,7 @@ class JobNotFound(Exception):
     pass
 
 
-# ---- per-user quota -------------------------------------------------------------
-# One sorted set per user: member = job id, score = when it was submitted.
+# ---- per-user quota: one sorted set per user (job id, time submitted)
 
 
 def _quota_key(user_id: int) -> str:
@@ -78,8 +74,7 @@ async def load_job(redis: Redis, job_id: str) -> ExecutionJob | None:
 async def _transition(
     redis: Redis, job_id: str, expected: set[JobStatus], changes: dict[str, str]
 ) -> bool:
-    """Write `changes` only if the status is still one of `expected` (the server and the
-    worker may change the same job at the same moment)."""
+    """Write `changes` only if the job's status is still one of `expected`."""
     key = job_key(job_id)
     allowed = {status.value for status in expected}
     async with redis.pipeline(transaction=True) as pipe:
