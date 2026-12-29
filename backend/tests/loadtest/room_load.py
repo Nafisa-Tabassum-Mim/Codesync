@@ -13,8 +13,8 @@ same time, then has some of them press Run together, and reports:
 Needs the backend running (and the worker + Docker for the run part):
 
     cd backend
-    ./venv/Scripts/python.exe -m loadtest.room_load
-    ./venv/Scripts/python.exe -m loadtest.room_load --users 10 --edits 20 --runs 0
+    ./venv/Scripts/python.exe -m tests.loadtest.room_load
+    ./venv/Scripts/python.exe -m tests.loadtest.room_load --users 10 --edits 20 --runs 0
 
 It makes throwaway accounts (loadtest-...@example.com) and one room, and
 deletes both at the end (--keep-accounts keeps the accounts). Accounts people
@@ -38,7 +38,7 @@ import httpx
 import websockets
 from pycrdt import Doc, Text
 
-from loadtest.cleanup import delete_accounts
+from tests.loadtest.cleanup import delete_accounts
 
 ROOM_LIMIT = 20  # MAX_CLIENTS_PER_ROOM on the server
 ROOM_FULL = 4409  # close code the server uses when a room is full
@@ -290,7 +290,7 @@ async def main(args) -> int:
                 removed = await delete_accounts(emails)
                 print(f"  deleted this run's {removed} load-test account(s)")
             except Exception as error:
-                print(f"  could not delete the load-test accounts ({error}); run: python -m loadtest.cleanup")
+                print(f"  could not delete the load-test accounts ({error}); run: python -m tests.loadtest.cleanup")
 
 
 async def run_test(args, base: str, origin: str, tag: str, users: int) -> int:

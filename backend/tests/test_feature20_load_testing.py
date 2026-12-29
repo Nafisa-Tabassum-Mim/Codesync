@@ -9,7 +9,7 @@ from app.controllers import stats_controller
 from app.dependencies import get_current_user
 from app.services import stats_service
 from app.services.collab_service import MAX_CLIENTS_PER_ROOM, CollabHub, RoomState
-from loadtest import room_load
+from tests.loadtest import room_load
 
 
 class FakeQueue:
@@ -126,7 +126,7 @@ def test_cleanup_deletes_only_load_test_accounts_and_their_rooms():
     from app.core.database import Base, enable_sqlite_foreign_keys
     from app.models.room import Room, RoomMember
     from app.models.user import User
-    from loadtest import cleanup
+    from tests.loadtest import cleanup
 
     run_a = [f"loadtest-20261218120000-abc123-{i}@example.com" for i in range(3)]
     old_run = "loadtest-20261201090000-0f0f0f-20@example.com"
@@ -171,7 +171,7 @@ def test_cleanup_deletes_only_load_test_accounts_and_their_rooms():
 
 
 def test_load_test_emails_match_the_cleanup_rule():
-    from loadtest import cleanup
+    from tests.loadtest import cleanup
 
     assert cleanup.is_loadtest_email(room_load.loadtest_email("20261218120000-abc123", 20))
     assert not cleanup.is_loadtest_email("loadtest-me@example.com")
