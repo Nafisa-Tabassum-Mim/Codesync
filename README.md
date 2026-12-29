@@ -32,13 +32,7 @@ npm run dev
 
 The Vite development server is available at `http://localhost:5173`.
 
-Start the backend on port `5000` from the project root (or from `frontend/`):
-
-```sh
-npm run server
-```
-
-Or start it directly with Python. On Windows PowerShell:
+Start the backend on port `5000` in a second terminal. On Windows PowerShell:
 
 ```powershell
 cd backend

@@ -1,4 +1,4 @@
-import { request } from './apiClient'
+import { request } from './apiClient.js'
 
 const SLUG_RE = /^[A-Za-z0-9_-]{4,64}$/
 const RECENTLY_JOINED_STORAGE_KEY = 'codesync-recently-joined'
@@ -80,14 +80,14 @@ export function mergeRecentlyJoined(sharedRooms = [], localRooms = getRecentlyJo
   for (const room of localRooms) {
     if (!room?.slug) continue
     const prev = bySlug.get(room.slug)
-    if (!prev) {
-      bySlug.set(room.slug, room)
-    } else {
-      const localTime = new Date(room.last_joined_at || 0).getTime()
-      const prevTime = new Date(prev.last_joined_at || 0).getTime()
-      if (localTime > prevTime) {
-        bySlug.set(room.slug, { ...prev, last_joined_at: room.last_joined_at })
-      }
+    // The browser copy is per browser, not per account, and it keeps rooms you
+    // left, were removed from or that were deleted. Only rooms the server says
+    // you are still in are shown; the copy just adds when you last opened one.
+    if (!prev) continue
+    const localTime = new Date(room.last_joined_at || 0).getTime()
+    const prevTime = new Date(prev.last_joined_at || 0).getTime()
+    if (localTime > prevTime) {
+      bySlug.set(room.slug, { ...prev, last_joined_at: room.last_joined_at })
     }
   }
   return Array.from(bySlug.values())

@@ -33,6 +33,7 @@ async def join_room_via_invite(
         raise HTTPException(status_code=404, detail=str(exc))
     except (
         invite_join_service.RemovedFromRoomError,
+        access_service.AccessForbidden,
         access_service.AccessRemovedError,
         access_service.PasswordRequiredError,
         access_service.WrongPasswordError,

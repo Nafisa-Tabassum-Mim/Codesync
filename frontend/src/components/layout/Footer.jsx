@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Code2, Mail } from 'lucide-react'
+import { REPO_URL } from '../../siteLinks.js'
 
 const columns = [
   {
@@ -14,7 +15,7 @@ const columns = [
     title: 'Company',
     links: [
       { label: 'About', to: '/about' },
-      { label: 'Contact', to: '/about' },
+      { label: 'Contact', to: '/about#contact' },
     ],
   },
   {
@@ -39,7 +40,7 @@ const LinkedinIcon = () => (
 )
 
 const socials = [
-  { label: 'GitHub', href: 'https://github.com/', icon: <GithubIcon /> },
+  { label: 'GitHub', href: REPO_URL, icon: <GithubIcon /> },
   { label: 'LinkedIn', href: 'https://linkedin.com/', icon: <LinkedinIcon /> },
   { label: 'Email', href: 'mailto:hello@codesync.dev', icon: <Mail size={18} /> },
 ]
@@ -99,13 +100,10 @@ const Footer = () => {
         {/* bottom bar */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-gray-500 sm:flex-row">
           <p>© {new Date().getFullYear()} CodeSync. All rights reserved.</p>
+          {/* plain text on purpose: there are no policy pages */}
           <div className="flex gap-6">
-            <Link to="/privacy" className="hover:text-gray-300">
-              Privacy Policy
-            </Link>
-            <Link to="/terms" className="hover:text-gray-300">
-              Terms of Service
-            </Link>
+            <span>Privacy Policy</span>
+            <span>Terms of Service</span>
           </div>
         </div>
       </div>

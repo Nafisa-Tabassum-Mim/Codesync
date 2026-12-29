@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { toast, ToastContainer } from 'react-toastify'
-import { Activity, Bookmark, Code2, Eye, History, Info, KeyRound, Lock, Mail, MessageSquare, RefreshCw, Settings, Share2, ShieldCheck } from 'lucide-react'
+import { Activity, Bookmark, Code2, Crown, Eye, History, Info, KeyRound, Lock, Mail, MessageSquare, RefreshCw, Settings, Share2, ShieldCheck, Users } from 'lucide-react'
 import CodeEditor from '../editor/CodeEditor'
 import VoiceChat from '../editor/VoiceChat.jsx'
 import VersionHistory from '../editor/VersionHistory'
@@ -700,36 +700,63 @@ const Myroom = () => {
       <div className="pointer-events-none absolute -left-40 top-24 h-96 w-96 rounded-full bg-blue-600/20 blur-3xl" />
       <div className="pointer-events-none absolute -right-40 bottom-0 h-96 w-96 rounded-full bg-blue-500/15 blur-3xl" />
 
-      <header className="relative z-20 flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-4">
+      {/* when the window is narrow, the buttons move to a second row, so the room name keeps its space */}
+      <header className="relative z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 max-w-full shrink-0 items-center gap-4">
           <Logo />
-          <span className="flex items-center gap-2 text-sm" title={live.error || undefined}>
-            <span className={`h-2.5 w-2.5 rounded-full ${DOT[live.status] ?? DOT.connecting}`} />
-            {isLive ? (
-              <span className="text-emerald-300">Synced · {live.presence.count} online</span>
-            ) : (
-              <span className={live.status === 'error' ? 'text-red-300' : 'text-gray-400'}>
-                {STATUS_TEXT[live.status] ?? 'Connecting...'}
+          <span className="h-9 w-px shrink-0 bg-white/10" aria-hidden="true" />
+          {/* which room this is, and whether it is yours or shared with you */}
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 title={room.name} className="max-w-[45vw] truncate text-[15px] font-semibold text-white sm:max-w-[260px]">
+                {room.name}
+              </h1>
+              {room.is_owner ? (
+                <span
+                  title="You own this room"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-orange-400/35 bg-orange-400/15 px-2 py-px text-[11px] font-semibold text-orange-300"
+                >
+                  <Crown size={11} /> Owner
+                </span>
+              ) : (
+                <span
+                  title={room.owner_name ? `Shared by ${room.owner_name}` : 'Shared with you'}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-400/35 bg-sky-400/10 px-2 py-px text-[11px] font-semibold text-sky-300"
+                >
+                  <Users size={11} /> Shared room
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-2 whitespace-nowrap text-xs" title={live.error || undefined}>
+                <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[live.status] ?? DOT.connecting}`} />
+                {isLive ? (
+                  <span className="text-emerald-300">Synced · {live.presence.count} online</span>
+                ) : (
+                  <span className={live.status === 'error' ? 'text-red-300' : 'text-gray-400'}>
+                    {STATUS_TEXT[live.status] ?? 'Connecting...'}
+                  </span>
+                )}
+                {!isLive && (live.status === 'error' || live.status === 'reconnecting' || live.error) && live.reconnect && (
+                  <button
+                    type="button"
+                    onClick={live.reconnect}
+                    className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-0.5 text-xs text-gray-200 hover:border-orange-400/50 hover:text-orange-200"
+                  >
+                    <RefreshCw size={11} /> Retry
+                  </button>
+                )}
               </span>
-            )}
-            {!isLive && (live.status === 'error' || live.status === 'reconnecting' || live.error) && live.reconnect && (
-              <button
-                type="button"
-                onClick={live.reconnect}
-                className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-0.5 text-xs text-gray-200 hover:border-orange-400/50 hover:text-orange-200"
-              >
-                <RefreshCw size={11} /> Retry
-              </button>
-            )}
-          </span>
-          {isViewer && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 text-xs font-medium text-sky-300">
-              <Eye size={12} /> View only
-            </span>
-          )}
+              {isViewer && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 text-xs font-medium text-sky-300">
+                  <Eye size={12} /> View only
+                </span>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <Avatars users={avatarNames} />
           <VoiceChat status={live.status} socket={voiceSocket} />
           <button

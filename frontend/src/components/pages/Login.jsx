@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { returnPath } from '../services/returnPath.js'
 
 const inputClass =
   'w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-white placeholder-gray-500 outline-none focus:border-orange-300'
@@ -8,7 +9,7 @@ const inputClass =
 const Login = () => {
   const { user, loading, login } = useAuth()
   const location = useLocation()
-  const redirectTo = location.state?.from?.pathname || '/dashboard'
+  const redirectTo = returnPath(location.state, '/dashboard')
 
   const [form, setForm] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
@@ -35,8 +36,23 @@ const Login = () => {
   return (
     <div className="mx-auto w-full max-w-md px-6 py-16">
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8">
-        <h1 className="text-2xl font-bold">Welcome back</h1>
-        <p className="mt-1 text-sm text-gray-400">Log in to continue to CodeSync.</p>
+        {/* sent here from a page that needs an account (the editor, a room link) */}
+        {location.state?.from ? (
+          <>
+            <h1 className="text-2xl font-bold">Log in first</h1>
+            <p className="mt-1 text-sm text-gray-400">
+              You need an account to open that page. No account yet?{' '}
+              <Link to="/register" state={location.state} className="text-orange-300 hover:text-orange-200">
+                Sign up free
+              </Link>
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="text-2xl font-bold">Welcome back</h1>
+            <p className="mt-1 text-sm text-gray-400">Log in to continue to CodeSync.</p>
+          </>
+        )}
 
         {error && (
           <p className="mt-5 rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
@@ -90,7 +106,7 @@ const Login = () => {
 
         <p className="mt-6 text-center text-sm text-gray-400">
           New to CodeSync?{' '}
-          <Link to="/register" className="text-orange-200 hover:underline">
+          <Link to="/register" state={location.state} className="text-orange-200 hover:underline">
             Create an account
           </Link>
         </p>

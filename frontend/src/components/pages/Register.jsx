@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { returnPath } from '../services/returnPath.js'
 
 const inputClass =
   'w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-white placeholder-gray-500 outline-none focus:border-orange-300'
 
 const Register = () => {
   const { user, loading, register } = useAuth()
+  const location = useLocation()
 
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
   const [error, setError] = useState('')
@@ -36,7 +38,8 @@ const Register = () => {
 
   // if a user exists, never show the register page
   if (loading) return null
-  if (user) return <Navigate to="/" replace />
+  // back to the page that sent them here (an invite link), else home as before
+  if (user) return <Navigate to={returnPath(location.state, '/')} replace />
 
 
   return (
@@ -132,7 +135,7 @@ const Register = () => {
 
         <p className="mt-6 text-center text-sm text-gray-400">
           Already have an account?{' '}
-          <Link to="/login" className="text-orange-200 hover:underline">
+          <Link to="/login" state={location.state} className="text-orange-200 hover:underline">
             Log in
           </Link>
         </p>

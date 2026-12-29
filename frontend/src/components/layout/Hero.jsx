@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ArrowRight, History, Languages, Play, ShieldCheck, Users } from 'lucide-react'
+import { ArrowRight, History, Languages, Play, ShieldCheck, Users, X } from 'lucide-react'
 import editorPreview from '../../assets/editor-preview.png'
 
 const features = [
@@ -9,7 +11,61 @@ const features = [
   { icon: History, title: 'Version History', sub: '& More' },
 ]
 
+// 20 second demo with music, in a popup
+const DemoVideo = ({ onClose }) => {
+  const videoRef = useRef(null)
+
+  // The click that opened the popup lets the browser play it with sound. If a
+  // browser still refuses, play it muted (the controls can turn sound on).
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    video.play().catch(() => {
+      video.muted = true
+      video.play().catch(() => {})
+    })
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  // on <body>, so the dark backdrop also covers the top navigation bar
+  return createPortal(
+    <div
+      role="dialog"
+      aria-label="CodeSync demo video"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      onMouseDown={onClose}
+    >
+      <div className="relative w-full max-w-6xl" onMouseDown={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close demo"
+          className="absolute -top-10 right-0 rounded-lg p-1.5 text-gray-300 hover:bg-white/10 hover:text-white"
+        >
+          <X size={22} />
+        </button>
+        <video
+          ref={videoRef}
+          src="/codesync-demo.mp4"
+          poster="/codesync-demo-poster.jpg"
+          playsInline
+          controls
+          className="w-full rounded-xl border border-orange-300/40 shadow-2xl shadow-orange-500/30"
+        />
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 const Hero = () => {
+  const [demoOpen, setDemoOpen] = useState(false)
+
   return (
     <section className="relative z-10 mx-auto grid max-w-7xl items-center gap-12 px-6 pb-20 pt-10 lg:grid-cols-2">
       {/* left side */}
@@ -40,6 +96,7 @@ const Hero = () => {
           </Link>
           <button
             type="button"
+            onClick={() => setDemoOpen(true)}
             className="flex items-center gap-2 rounded-lg border border-orange-300/60 px-6 py-3 text-white hover:bg-orange-300/10"
           >
             <Play size={16} /> Watch Demo
@@ -71,6 +128,8 @@ const Hero = () => {
           className="relative w-full rounded-xl border border-white/10 shadow-2xl shadow-orange-500/40"
         />
       </div>
+
+      {demoOpen && <DemoVideo onClose={() => setDemoOpen(false)} />}
     </section>
   )
 }

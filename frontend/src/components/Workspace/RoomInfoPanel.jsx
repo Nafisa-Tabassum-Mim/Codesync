@@ -20,7 +20,7 @@ const LANG_STYLE = {
   java: 'bg-red-500/20 text-red-300',
 }
 
-const RoomInfoPanel = ({ slug, onClose, onDescriptionUpdated, showOpenButton = true }) => {
+const RoomInfoPanel = ({ slug, onClose, onDescriptionUpdated, onLeft, showOpenButton = true }) => {
   const navigate = useNavigate()
   const [info, setInfo] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -577,6 +577,7 @@ const RoomInfoPanel = ({ slug, onClose, onDescriptionUpdated, showOpenButton = t
                             setMemberBusy(true)
                             try {
                               await leaveRoom(info.slug)
+                              onLeft?.(info.slug)
                               onClose()
                               navigate('/dashboard')
                             } catch (err) {

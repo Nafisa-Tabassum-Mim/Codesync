@@ -1,9 +1,11 @@
-import { Link } from 'react-router-dom'
-import { ArrowRight, ExternalLink, Lightbulb, ShieldCheck, Users, Zap } from 'lucide-react'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { ArrowRight, Bug, ExternalLink, Lightbulb, ShieldCheck, Users, Zap } from 'lucide-react'
+import { REPO_URL } from '../../siteLinks.js'
 
 const stats = [
-    { value: '22+', label: 'Features planned' },
-    { value: '10+', label: 'Languages supported' },
+    { value: '20', label: 'People per room' },
+    { value: '4', label: 'Languages: Python, JavaScript, TypeScript, Java' },
     { value: '<100ms', label: 'Target sync latency' },
     { value: '100%', label: 'Isolated code runs' },
 ]
@@ -32,12 +34,22 @@ const values = [
 ]
 
 const team = [
-    { name: 'Your Name', role: 'Founder and Developer', color: 'bg-orange-300' },
-    { name: 'Teammate', role: 'Backend Engineer', color: 'bg-sky-400' },
-    { name: 'Teammate', role: 'Designer', color: 'bg-orange-300' },
+    { name: 'Dania Siddique', role: 'Developer', color: 'bg-orange-300' },
+    { name: 'Mohsina Zabin', role: 'Developer', color: 'bg-sky-400' },
+    { name: 'Nafisa Tabassum', role: 'Developer', color: 'bg-orange-300' },
+    { name: 'Sarida Islam', role: 'Developer', color: 'bg-sky-400' },
 ]
 
 const About = () => {
+    const { hash } = useLocation()
+
+    // Footer -> Contact opens /about#contact: go straight down to the contact box
+    useEffect(() => {
+        if (hash === '#contact') {
+            document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+    }, [hash])
+
     return (
         <div className="relative min-h-screen overflow-hidden bg-[#070611] text-white">
             <div className="pointer-events-none absolute -left-40 top-20 h-96 w-96 rounded-full bg-orange-500/25 blur-3xl" />
@@ -119,7 +131,7 @@ const About = () => {
                 {/* team */}
                 <section className="mt-20">
                     <h2 className="mb-6 text-2xl font-bold">The team</h2>
-                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                         {team.map((m, i) => (
                             <div
                                 key={i}
@@ -140,7 +152,7 @@ const About = () => {
                 </section>
 
                 {/* contact / cta */}
-                <div className="mt-20 rounded-2xl border border-orange-300/30 bg-gradient-to-r from-orange-400/20 to-orange-400/20 px-6 py-12 text-center">
+                <div id="contact" className="mt-20 scroll-mt-8 rounded-2xl border border-orange-300/30 bg-gradient-to-r from-orange-400/20 to-orange-400/20 px-6 py-12 text-center">
                     <h2 className="text-3xl font-bold">Want to get in touch?</h2>
                     <p className="mt-2 text-gray-300">
                         Questions, feedback, or ideas? We would love to hear from you.
@@ -153,14 +165,20 @@ const About = () => {
                             <ArrowRight size={18} /> Get Started Free
                         </Link>
                         <a
-                            href="https://github.com/"
+                            href={REPO_URL}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-2 rounded-lg border border-orange-300/60 px-6 py-3 text-white hover:bg-orange-300/10"
                         >
                             <ExternalLink size={18} /> View on GitHub
                         </a>
-
+                        {/* for show only: the team chose no link here */}
+                        <button
+                            type="button"
+                            className="inline-flex items-center gap-2 rounded-lg border border-orange-300/60 px-6 py-3 text-white hover:bg-orange-300/10"
+                        >
+                            <Bug size={18} /> Report a bug or idea
+                        </button>
                     </div>
                 </div>
             </main>
