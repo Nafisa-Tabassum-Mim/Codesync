@@ -76,6 +76,7 @@ async def join_room(
         raise HTTPException(404, "Room not found")
     except (
         room_service.RoomRemoved,
+        access_service.AccessForbidden,
         access_service.AccessRemovedError,
         access_service.PasswordRequiredError,
         access_service.WrongPasswordError,

@@ -91,8 +91,9 @@ async def create_or_get_pending(
             raise JoinRequestRejected(
                 "Your previous join request was rejected. You cannot enter this room."
             )
-        if latest.status == "approved":
-            raise JoinRequestForbidden("The join request is already approved")
+        # "approved" but no longer a member (checked above): they left, or were
+        # removed and then allowed back. They ask again and the owner decides
+        # again, so a new pending request is made below.
 
     request = RoomJoinRequest(
         room_id=room.id,

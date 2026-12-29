@@ -683,6 +683,7 @@ const Dashboard = () => {
           slug={infoSlug}
           onClose={() => setInfoSlug(null)}
           onDescriptionUpdated={handleDescriptionUpdated}
+          onLeft={(slug) => setSharedRooms((rooms) => rooms.filter((r) => r.slug !== slug))}
         />
       )}
 
