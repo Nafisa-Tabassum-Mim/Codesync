@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, ExternalLink, Lightbulb, ShieldCheck, Users, Zap } from 'lucide-react'
+import { ArrowRight, Bug, ExternalLink, Lightbulb, ShieldCheck, Users, Zap } from 'lucide-react'
 import { REPO_URL } from '../../siteLinks.js'
 
 const stats = [
@@ -172,7 +172,13 @@ const About = () => {
                         >
                             <ExternalLink size={18} /> View on GitHub
                         </a>
-
+                        {/* for show only: the team chose no link here */}
+                        <button
+                            type="button"
+                            className="inline-flex items-center gap-2 rounded-lg border border-orange-300/60 px-6 py-3 text-white hover:bg-orange-300/10"
+                        >
+                            <Bug size={18} /> Report a bug or idea
+                        </button>
                     </div>
                 </div>
             </main>
