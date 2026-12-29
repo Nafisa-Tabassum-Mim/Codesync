@@ -1,9 +1,6 @@
-"""Feature 13f: turn a person's changes in a room into activity feed rows.
+"""Feature 13f: turns changes in a room into activity feed rows.
 
-Typing sends an update on nearly every key, so edits are written at most once
-every WRITE_EVERY seconds per person and file. The feed still shows one
-"edited" row per file that moves to the top while they keep typing (see
-room_events.record_edit). Created, renamed and deleted files are written at once.
+Typing is saved at most once every 30 seconds per person and file.
 """
 from __future__ import annotations
 

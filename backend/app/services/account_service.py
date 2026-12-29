@@ -1,8 +1,4 @@
-"""Feature 13c: the Settings tab changes the user's name, email and password.
-
-Changing the email or the password needs the current password, so someone at
-an unlocked computer cannot take over the account.
-"""
+"""Feature 13c: the Settings tab changes the user's name, email and password."""
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 

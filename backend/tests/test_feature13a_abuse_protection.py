@@ -1,11 +1,4 @@
-"""Feature 13a: malicious-code and abuse protection.
-
-- Run limit: 10 runs a minute per user, then a 2-minute pause after the limit
-  was hit 3 times in 5 minutes (Redis is replaced by fakeredis).
-- Oversized Run requests are refused before they are read.
-- Code can never reach a shell: whatever the user types only ever travels as
-  the content of a file with a fixed name, and Docker gets a list of arguments.
-"""
+"""Feature 13a: run limit, oversized requests, and code never reaching a shell."""
 import asyncio
 import os
 import subprocess

@@ -1,19 +1,6 @@
-"""Runs one program in a fresh Docker container with resource limits (Feature 11).
+"""Feature 11: runs one program in its own Docker container, with limits.
 
-How one run works:
-1. The source code is written to a new temporary folder on the host, which is
-   mounted read-only into the container at /code. (Before, the code was sent
-   through stdin, which left no way to give the program its own input.)
-2. The program's stdin text is piped into the container.
-3. stdout and stderr are read while the program runs. If together they pass
-   the output limit, the container is killed straight away.
-4. A watchdog kills the container when the total-time limit passes.
-5. Afterwards `docker inspect` says whether the kernel killed the program for
-   using too much memory, and resource_limits.classify() turns all of this
-   into a verdict and a message for the user.
-
-The code is never put into a shell command: Docker gets a list of arguments
-and the code only travels as a file.
+The code is only ever saved as a file, never put into a shell command.
 """
 from __future__ import annotations
 
@@ -117,10 +104,7 @@ class ExecutionResult:
         }
 
 
-# ---------------------------------------------------------------------------
-# Part 1: run any command with stdin, an output cap and a time limit.
-# It does not know about Docker, so tests can use a plain local process.
-# ---------------------------------------------------------------------------
+# ---- Part 1: run any command with stdin, an output cap and a time limit
 
 
 @dataclass
@@ -188,9 +172,7 @@ def run_process(
 ) -> ProcessRun:
     """Run `args`, feed it stdin_data and collect its output under the limits.
 
-    `kill(proc)` must stop the program. For Docker it runs `docker kill`,
-    because killing only the docker client would leave the container running.
-    Setting `cancel_event` (Feature 12: the user pressed Cancel) stops it too.
+    `kill(proc)` must stop the program; setting `cancel_event` stops it too.
     """
     started = time.monotonic()
     proc = subprocess.Popen(
@@ -253,9 +235,7 @@ def run_process(
     )
 
 
-# ---------------------------------------------------------------------------
-# Part 2: Docker
-# ---------------------------------------------------------------------------
+# ---- Part 2: Docker
 
 
 def build_docker_args(name: str, runner: Runner, limits: ResourceLimits, code_dir: str) -> list[str]:
@@ -310,11 +290,7 @@ _image_lock = threading.Lock()
 
 
 def _ensure_image(image: str) -> None:
-    """Download a language image before its first run, outside the time limit.
-
-    Without this, the very first run of a language would spend its whole time
-    limit downloading the image and be reported as "Time limit exceeded".
-    """
+    """Download a language image before its first run, so the download does not use up the time limit."""
     with _image_lock:
         if image in _ready_images:
             return

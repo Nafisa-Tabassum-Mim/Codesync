@@ -120,9 +120,7 @@ async def create_or_get_pending(
             raise JoinRequestRejected(
                 "Your previous join request was rejected. You cannot enter this room."
             )
-        # "approved" but no longer a member (checked above): they left, or were
-        # removed and then allowed back. They ask again and the owner decides
-        # again, so a new pending request is made below.
+        # "approved" but no longer a member: they ask again and the owner decides again
 
     request = RoomJoinRequest(
         room_id=room.id,
@@ -137,9 +135,8 @@ async def create_or_get_pending(
         await db.commit()
         await db.refresh(request)
     except IntegrityError:
-        # The same person's other join call made the row a moment ago (React
-        # runs the join twice in dev). The rollback expires every loaded object,
-        # so room and user are loaded again before anything reads them.
+        # the same person's other join call made this row a moment ago;
+        # the rollback clears loaded objects, so load room and user again
         await db.rollback()
         for loaded in (room, user):
             if loaded in db:

@@ -1,8 +1,4 @@
-"""Limit enforcement in the runner (Feature 11).
-
-run_process() is tested with plain local Python processes, so Docker is not
-needed: the output cap, the total-time limit and stdin are checked for real.
-"""
+"""Feature 11: the output cap, time limit and stdin, tested without Docker."""
 import asyncio
 import sys
 import threading

@@ -1,9 +1,4 @@
-"""Feature 26: Explain this error (Groq).
-
-A room member sends a failed run's code and output; the server checks the
-limits, asks Groq and returns the answer. Groq is replaced by a fake HTTP
-server (httpx.MockTransport), so these tests need no API key and no internet.
-"""
+"""Feature 26: Explain this error. Groq is replaced by a fake, so no key is needed."""
 import asyncio
 import json
 from datetime import datetime, timedelta

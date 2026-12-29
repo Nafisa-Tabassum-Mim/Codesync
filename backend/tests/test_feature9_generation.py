@@ -1,8 +1,4 @@
-"""Feature 9: the room's document generation is stored in the database.
-
-A server restart keeps it (so browsers merge their offline edits), and only a
-version restore changes it (so browsers drop a copy that predates the restore).
-"""
+"""Feature 9: a restart keeps the room's generation; only a restore changes it."""
 import asyncio
 from datetime import timedelta
 from unittest.mock import patch

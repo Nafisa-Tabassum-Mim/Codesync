@@ -1,8 +1,4 @@
-"""Feature 12: job records, per-user quota, cancelling and the worker.
-
-Redis is replaced by fakeredis (an in-memory Redis) and the BullMQ queue by
-FakeQueue, and Docker by a fake execute_code(), so these tests need none of them.
-"""
+"""Feature 12: jobs, quota, cancelling and the worker. Redis and Docker are faked."""
 import asyncio
 
 import fakeredis

@@ -1,10 +1,4 @@
-"""RoomEvent (Feature 13f): one line of a room's activity feed.
-
-Only the important things are stored: a run and its result, a language change,
-a version saved or restored. "Joined the room" and "created the room" are not
-stored here, because room_members.joined_at and rooms.created_at already hold
-them; the feed reads those directly.
-"""
+"""Feature 13f: one line of a room's activity feed."""
 from datetime import datetime, timezone
 
 from sqlalchemy import JSON, DateTime, ForeignKey, Index, String

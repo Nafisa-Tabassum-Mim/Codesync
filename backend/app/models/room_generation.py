@@ -11,13 +11,8 @@ def utcnow() -> datetime:
 
 
 class RoomGeneration(Base):
-    """Feature 9: which "copy" of a room's document browsers should have.
-
-    It changes only when a version is restored (Feature 15), never on a server
-    restart. A browser that kept offline edits compares it with the one it saw
-    last: the same -> its edits are merged in; different -> the room was restored
-    while it was away, so its old copy must not be merged back.
-    """
+    """Feature 9: which copy of the room browsers should have. It changes only when a
+    version is restored, so old offline edits are not merged into the restored room."""
 
     __tablename__ = "room_generations"
 

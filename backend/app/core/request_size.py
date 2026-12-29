@@ -1,14 +1,6 @@
-"""Refuse oversized Run requests (Feature 13a).
+"""Feature 13a: refuses a Run request that is too big before it is loaded into memory.
 
-The 50,000-character check in job_service only runs after FastAPI has parsed
-the whole JSON body, so a 100 MB request would be loaded into memory first.
-This middleware reads POST /api/jobs itself, keeps at most max_bytes of it,
-and answers 413 when the body is bigger.
-
-An oversized body is still read to the end, but thrown away chunk by chunk
-instead of stored: answering before the client has finished sending makes
-proxies (like Vite's dev proxy) report a broken connection (502) instead of
-our message.
+The rest of it is still read (and thrown away), so the browser gets our message.
 """
 import json
 

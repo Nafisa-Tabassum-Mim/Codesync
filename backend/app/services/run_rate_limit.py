@@ -1,12 +1,5 @@
-"""How often one user may press Run (Feature 13a: abuse protection).
-
-- At most RUNS_PER_MINUTE runs in any 60 seconds (a sliding window, so the
-  limit cannot be doubled by clicking just before and after a full minute).
-- Hitting that limit STRIKES_FOR_COOLDOWN times within STRIKE_WINDOW_S
-  pauses Run for COOLDOWN_S.
-
-The counts live in Redis, next to the 2-job quota from Feature 12, so every
-web server process sees the same numbers.
+"""Feature 13a: a user may run code 10 times a minute. Reaching that limit 3 times
+in 5 minutes pauses Run for 2 minutes.
 """
 from __future__ import annotations
 

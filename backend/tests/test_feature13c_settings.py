@@ -1,8 +1,4 @@
-"""Feature 13c: the Settings tab changes the name, the email and the password.
-
-The email and the password need the current password. A new password needs at
-least 8 characters (the same rule as registering) and is typed twice.
-"""
+"""Feature 13c: changing the name, email and password in the Settings tab."""
 import asyncio
 
 import pytest

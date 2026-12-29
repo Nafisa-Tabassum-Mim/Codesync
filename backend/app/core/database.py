@@ -6,10 +6,8 @@ from app.core.config import settings
 
 
 def enable_sqlite_foreign_keys(engine: AsyncEngine) -> None:
-    """SQLite ignores foreign keys (and ON DELETE CASCADE) unless every connection
-    turns them on. Without this, deleting a room left its members, activity and
-    versions behind, and the next room could reuse its id and inherit them.
-    MySQL always enforces them, so this changes nothing there."""
+    """SQLite ignores ON DELETE CASCADE unless this is switched on for every connection.
+    MySQL always enforces it."""
     if engine.dialect.name != "sqlite":
         return
 

@@ -25,14 +25,8 @@ const DENIED_CODES = [4401, 4403, 4404, 4409]
 const ORIGIN_REJECTED_CODE = 1008
 const REMOTE = 'remote' // origin tag: "this change came from the server"
 
-// Connection status (Feature 9):
-//   connecting    first connection to the room
-//   online        connected, catching up with the server
-//   live          connected and caught up ("Synced")
-//   reconnecting  the connection dropped; retrying with backoff
-//   offline       the browser has no internet; edits are kept on this device
-//   error         connection rejected (e.g. origin/policy error)
-//   denied        no access to this room
+// Feature 9, connection status: connecting, online (catching up), live (synced),
+// reconnecting, offline (edits stay on this device), error, denied
 
 const toBase64 = (bytes) => {
   let s = ''
@@ -99,9 +93,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     let retryAttempt = 0
     let leaving = false
 
-    // ---- offline editing (Feature 9): keep the room's document in this browser
-    // (IndexedDB), so edits survive a refresh and going offline, and are sent to
-    // the server when the connection comes back.
+    // ---- offline editing (Feature 9): keep a copy of the room in this browser
     let persistence = null
     try {
       persistence = new IndexeddbPersistence(`codesync-room-${slug}`, ydoc)

@@ -1,15 +1,6 @@
-"""Execution worker (Feature 12): takes jobs off the queue and runs them.
+"""Feature 12: the worker. Takes runs out of the queue and runs each in its own container.
 
-Start it in its own terminal, next to the web server:
-
-    cd backend
-    python -m app.workers.execution_worker
-
-Why a separate process? Running untrusted code is slow and risky. If the web
-server ran it, a few users pressing Run would slow down everyone's requests.
-This worker runs at most WORKER_CONCURRENCY programs at a time; extra jobs wait
-in the queue with the status "queued". Every program gets its own new
-container, so jobs never share files, processes or memory (isolated workers).
+Start it from backend/ in its own terminal: python -m app.workers.execution_worker
 """
 from __future__ import annotations
 

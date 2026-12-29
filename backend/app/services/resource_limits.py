@@ -1,19 +1,5 @@
-"""Feature 11: execution resource limits.
-
-Every language has one ResourceLimits object. execution_service turns it into
-`docker run` flags, so the Linux kernel enforces most of the limits:
-
-    limit          enforced by                        what happens when it is hit
-    -------------  ---------------------------------  ------------------------------------
-    cpus           docker --cpus                      the program only runs slower
-    cpu_time_s     ulimit cpu (RLIMIT_CPU)            kernel sends SIGXCPU -> exit code 152
-    memory_mb      docker --memory, no swap           kernel OOM killer -> exit code 137
-    pids           docker --pids-limit                starting a process/thread fails
-    wall_time_s    watchdog in execution_service      we `docker kill` the container
-    output_bytes   output reader in execution_service we `docker kill` the container
-
-After a run, classify() works out which limit (if any) stopped the program
-and writes the message the user sees.
+"""Feature 11: the limits for each language, the Docker flags that apply them,
+and which limit (if any) stopped a run.
 """
 from __future__ import annotations
 
@@ -164,8 +150,7 @@ def classify(
 ) -> tuple[Verdict, str]:
     """Decide why the program stopped. Returns (verdict, message for the user).
 
-    The order matters: the things we do ourselves (cancel, output, total time)
-    are checked first, because our `docker kill` also produces exit code 137.
+    Our own stops are checked first, because `docker kill` also gives exit code 137.
     """
     if cancelled:
         verdict = Verdict.CANCELLED

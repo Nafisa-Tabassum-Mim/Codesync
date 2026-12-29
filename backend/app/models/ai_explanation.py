@@ -1,11 +1,4 @@
-"""AiExplanation (Feature 26): one "Explain this error" request.
-
-A row is written for every request that is sent to the AI service. The rows
-are what the limits count: how many times one user asked in the last few
-minutes, and how many requests the whole server made today (the free Groq
-quota is shared by everyone). The code and the program output are NOT stored:
-they are sent to the AI service once and then forgotten.
-"""
+"""Feature 26: one row per "Explain this error" request, used to count the limits."""
 from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, ForeignKey, Index, String

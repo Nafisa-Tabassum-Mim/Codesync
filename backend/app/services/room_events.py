@@ -1,22 +1,6 @@
-"""Activity feed (Feature 13f): record what happens in a room and list it.
+"""Feature 13f: the activity feed. Records what people change in a room and lists it.
 
-Recorded here (table room_events), so the feed says who did what to the code:
-    edited            who changed which file. Typing in one file is one row that
-                      moves to the top while the person keeps going (room socket)
-    file_created      who added a file (room socket)
-    file_renamed      who renamed a file, from what to what (room socket)
-    file_deleted      who deleted a file (room socket)
-    language          who switched the room's language, from what to what (room socket)
-    version_saved     the owner saved a version (Feature 15)
-    version_restored  the owner restored a version (Feature 15)
-Read from existing tables, so nothing new is written for them:
-    created           rooms.created_at
-    joined            room_members.joined_at (only the first time someone joins)
-
-Runs are not recorded: who pressed Run says nothing about who wrote the code.
-Older "run" rows are left alone but never shown.
-
-Only people in a room (the owner and members) ever see its events.
+Only people in the room can see it. Runs are not recorded.
 """
 from __future__ import annotations
 

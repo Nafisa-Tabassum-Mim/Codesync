@@ -1,18 +1,6 @@
-"""Feature 12: the job queue behind "Run Code".
+"""Feature 12: the job queue behind Run Code.
 
-The web server never runs code itself:
-
-  1. submit_job() checks the request and the user's quota, saves a job record
-     in Redis (status "queued") and adds the job to the BullMQ queue.
-  2. The worker process (app/workers/execution_worker.py) takes the job off the
-     queue, marks it "running", runs it in Docker and saves the result.
-  3. The browser asks get_job() for the status every half second until the
-     status is final. cancel_job() stops a job that is waiting or running.
-
-The web server and the worker can change the same record at the same moment
-(for example: the user cancels just as the worker starts the job). Every
-status change therefore goes through _transition(), which only writes if the
-status is still what we expect.
+The web server puts a run in the queue; the worker takes it out and runs it.
 """
 from __future__ import annotations
 
@@ -90,11 +78,8 @@ async def load_job(redis: Redis, job_id: str) -> ExecutionJob | None:
 async def _transition(
     redis: Redis, job_id: str, expected: set[JobStatus], changes: dict[str, str]
 ) -> bool:
-    """Write `changes` only if the job's status is still one of `expected`.
-
-    WATCH makes Redis cancel our write (WatchError) if anyone changes the record
-    between our read and our write. Then we read it again and decide again.
-    """
+    """Write `changes` only if the status is still one of `expected` (the server and the
+    worker may change the same job at the same moment)."""
     key = job_key(job_id)
     allowed = {status.value for status in expected}
     async with redis.pipeline(transaction=True) as pipe:

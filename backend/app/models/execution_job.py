@@ -1,12 +1,6 @@
-"""ExecutionJob model (Feature 12): one press of "Run Code" and what happens to it.
+"""Feature 12: one press of Run Code. Kept in Redis for an hour, not in the database.
 
-Unlike User and Room, jobs live in Redis instead of MySQL. They only matter
-for a short time, so each record deletes itself an hour after it is created.
-
-Lifecycle (who changes the status):
-
-    queued ──(worker picks it up)──> running ──> completed / failed / cancelled
-       └──────(user cancels while waiting)─────> cancelled
+queued -> running -> completed, failed or cancelled
 """
 from __future__ import annotations
 

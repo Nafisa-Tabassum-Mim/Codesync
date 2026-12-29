@@ -1,17 +1,6 @@
-"""Explain this error (Feature 26): ask an AI model why a run failed.
+"""Feature 26: asks an AI model (Groq) why a run failed, with a limit per user and per day.
 
-Flow: the room member presses "Explain this error" under a failed run ->
-POST /api/rooms/{slug}/explain with the language, the code and the output ->
-this service checks the limits, builds the prompt, calls Groq's chat API and
-returns the answer. Only the person who asked sees it.
-
-Limits (counted from the ai_explanations table):
-- each user may ask AI_EXPLAIN_PER_USER times in AI_EXPLAIN_WINDOW_MIN minutes;
-- the whole server asks at most AI_EXPLAIN_DAILY_LIMIT times in 24 hours,
-  so the free Groq quota is not used up by one busy day.
-
-The code and the output are sent to Groq and not stored here. Nothing from a
-request is written to the log.
+The code and the output are sent to Groq and not stored here.
 """
 from __future__ import annotations
 
@@ -193,10 +182,8 @@ async def _oldest_since(db: AsyncSession, since: datetime, user_id: int | None =
 
 
 async def reserve(db: AsyncSession, user: User, room: Room, language: str, now: datetime) -> tuple[AiExplanation, int]:
-    """Write this request's row, then count. Over a limit: remove the row and refuse.
+    """Save this request, then count: over a limit, remove it and refuse.
 
-    Writing first and counting afterwards means two clicks at the same moment
-    cannot both slip under the limit (the same idea as the Run limit in 13a).
     Returns the row and how many requests the user has left.
     """
     row = AiExplanation(room_id=room.id, user_id=user.id, language=language[:20], created_at=now)

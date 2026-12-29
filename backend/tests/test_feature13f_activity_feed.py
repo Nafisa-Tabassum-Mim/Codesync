@@ -1,10 +1,4 @@
-"""Feature 13f: the activity feed.
-
-Who changed which file (edited, added, renamed, deleted), language switches and
-version saves/restores are stored in room_events; "created the room" and
-"joined" come from rooms and room_members. Runs are not recorded. Only people in
-a room see its events.
-"""
+"""Feature 13f: the activity feed."""
 import asyncio
 from datetime import datetime, timedelta
 from unittest.mock import patch
