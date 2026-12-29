@@ -1,0 +1,188 @@
+---
+config:
+  layout: elk
+---
+classDiagram
+    direction TB
+
+    class User {
+        -id: Integer
+        -name: String
+        -email: String
+        -passwordHash: String
+        -createdAt: DateTime
+        +register() User
+        +login() Session
+        +changePassword(old, new) void
+        +getRooms() List~Room~
+    }
+    class Room {
+        -id: Integer
+        -slug: String
+        -name: String
+        -language: String
+        -ownerId: Integer
+        -createdAt: DateTime
+        +create(name, language) Room
+        +join(inviteCode) RoomJoinRequest
+        +leave(userId) void
+        +delete() void
+    }
+    class RoomMember {
+        -roomId: Integer
+        -userId: Integer
+        -joinedAt: DateTime
+        +remove() RoomRemovedMember
+    }
+    class RoomRole {
+        -roomId: Integer
+        -userId: Integer
+        -role: editor | viewer
+        +changeRole(role) void
+    }
+    class RoomAccess {
+        -editCode: String
+        -viewCode: String
+        -passwordHash: String [0..1]
+        -requireApproval: Boolean
+        +admit(user, code, password) String
+        +regenerateInvite(type) String
+        +setPassword(password) void
+        +checkPassword(password) Boolean
+    }
+    class RoomJoinRequest {
+        -inviteType: edit | view
+        -requestedRole: String
+        -status: pending | approved | rejected
+        -requestedAt: DateTime
+        -reviewedBy: Integer [0..1]
+        +approve(owner) RoomMember
+        +reject(owner) void
+    }
+    class RoomRemovedMember {
+        -removedAt: DateTime
+        -removedBy: Integer
+        +allowBack() void
+    }
+    class RoomSnapshot {
+        -state: Bytes
+        -savedAt: DateTime
+        +save(state) void
+        +load() Bytes
+    }
+    class RoomVersion {
+        -id: Integer
+        -state: Bytes
+        -createdAt: DateTime
+        +restore() void
+    }
+    class RoomMessage {
+        -userName: String
+        -text: String
+        -createdAt: DateTime
+        +send(text) void
+    }
+    class RoomComment {
+        -fileId: String
+        -line: Integer
+        -text: String
+        -resolved: Boolean
+        -replyTo: Integer [0..1]
+        +reply(text) RoomComment
+        +resolve() void
+    }
+    class RoomEvent {
+        -kind: String
+        -detail: JSON
+        -createdAt: DateTime
+        +log(kind, detail) void
+    }
+    class RoomNote {
+        -description: String
+        +update(text) void
+    }
+    class RoomActivity {
+        -lastActiveAt: DateTime
+        +touch() void
+    }
+    class Snippet {
+        -title: String
+        -language: String
+        -code: String
+        +insertInto(room) void
+    }
+    class AiExplanation {
+        -language: String
+        -status: pending | ok | failed
+        -createdAt: DateTime
+        +explain(code, output) String
+    }
+    class CollabHub {
+        -rooms: Map~slug, RoomState~
+        +join(slug, client) RoomState
+        +leave(slug, client) void
+        +broadcast(slug, update) void
+        +kick(slug, user) void
+        +flushRoom(slug) Boolean
+    }
+    class ExecutionJob {
+        -id: String
+        -userId: Integer
+        -language: String
+        -status: queued | running | completed | failed | cancelled
+        -cancelRequested: Boolean
+        +submit(code, stdin) ExecutionJob
+        +cancel() void
+    }
+    class ExecutionWorker {
+        +process(job) void
+    }
+    class Runner {
+        -image: String
+        -fileName: String
+        -cmd: List~String~
+        +run(code, stdin, limits) ExecutionResult
+    }
+    class ResourceLimits {
+        -cpus: Float
+        -memoryMb: Integer
+        -pids: Integer
+        -cpuTimeS: Integer
+        -wallTimeS: Integer
+        -outputBytes: Integer
+    }
+    class ExecutionResult {
+        -stdout: String
+        -stderr: String
+        -exitCode: Integer
+        -verdict: String
+        -durationMs: Integer
+        +toDict() Map
+    }
+
+    User "1" --> "0..*" Room : owns
+    User "1" -- "0..*" RoomMember : is
+    Room "1" *-- "0..*" RoomMember : has
+    Room "1" *-- "0..*" RoomRole : gives
+    Room "1" *-- "1" RoomAccess : protected by
+    Room "1" *-- "0..*" RoomJoinRequest : receives
+    User "1" -- "0..*" RoomJoinRequest : sends
+    Room "1" *-- "0..*" RoomRemovedMember : blocks
+    Room "1" *-- "0..1" RoomSnapshot : saved as
+    Room "1" *-- "0..*" RoomVersion : history
+    Room "1" *-- "0..*" RoomMessage : chat
+    Room "1" *-- "0..*" RoomComment : comments
+    RoomComment "1" --> "0..*" RoomComment : replies
+    Room "1" *-- "0..*" RoomEvent : activity
+    Room "1" *-- "0..1" RoomNote : notes
+    Room "1" *-- "0..1" RoomActivity : last used
+    User "1" *-- "0..*" Snippet : saves
+    User "1" -- "0..*" AiExplanation : asks
+    Room "1" -- "0..*" AiExplanation : in
+    CollabHub "1" o-- "0..*" Room : keeps open rooms live
+    CollabHub ..> RoomSnapshot : autosaves
+    User "1" -- "0..*" ExecutionJob : submits
+    ExecutionWorker "1" --> "0..*" ExecutionJob : takes from queue
+    ExecutionJob "0..*" --> "1" Runner : runs with
+    Runner ..> ResourceLimits : uses
+    ExecutionJob "1" --> "0..1" ExecutionResult : produces
