@@ -408,7 +408,7 @@ const MemberActivitySection = ({
                 )}
               </div>
 
-              <div className={`grid gap-3 ${compact ? 'grid-cols-1' : 'grid-cols-1 xl:grid-cols-2'}`}>
+              <div className="grid grid-cols-1 gap-3 ">
                 {panelsToShow.map((m) => {
                   const meta = STATUS_META[m.status] ?? STATUS_META.offline
                   const files = fileOpsCount(m.stats)
