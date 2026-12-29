@@ -173,7 +173,6 @@ const RoomActivityPanel = ({ slug, isOwner = false, onPendingCountChange, onClos
               loading={memberData.loading}
               error={memberData.error}
               showRoom={false}
-              compact
               defaultView="table"
               onChanged={() => loadAll({ manual: true })}
             />

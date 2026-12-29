@@ -28,6 +28,7 @@ import {
 } from '../services/roomService'
 import JoinRoomBox from './JoinRoomBox'
 import ActivityFeed from '../activity/ActivityFeed'
+import RoomAccessRequests from '../activity/RoomAccessRequests'
 import { getActivity } from '../services/activityService'
 import { getRoomAccess } from '../services/accessService'
 import RecentlyJoinedRooms from './RecentlyJoinedRooms'
@@ -381,6 +382,9 @@ const Dashboard = () => {
     }
   }, [])
 
+  // the member count goes up after an accept
+  const refreshMyRooms = () => getMyRooms().then(setMyRooms).catch(() => {})
+
   const roomMembers = myRooms.reduce((sum, r) => sum + (r.member_count - 1), 0)
 
   const handleCreate = async ({ name, language, description }) => {
@@ -577,6 +581,9 @@ const Dashboard = () => {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-bold">My Rooms</h1>
                 <CreateButton onClick={() => setShowCreate(true)} />
+              </div>
+              <div className="mt-5">
+                <RoomAccessRequests onReviewed={refreshMyRooms} />
               </div>
               <h2 className="mt-5 text-lg font-semibold">Created by me</h2>
               <div className="mt-3">
