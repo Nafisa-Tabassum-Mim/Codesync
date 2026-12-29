@@ -12,6 +12,5 @@ router = APIRouter(prefix="/api/stats", tags=["stats"])
 
 @router.get("")
 async def server_stats(_user: User = Depends(get_current_user)):
-    """{"uptimeSeconds", "rooms": {open, connections, largestRoom, maxPerRoom},
-    "runs": {available, waiting, running, workerSlots}}"""
+    """How many rooms, people and runs there are right now."""
     return await stats_service.snapshot(hub, get_queue())

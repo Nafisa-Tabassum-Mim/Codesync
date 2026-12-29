@@ -211,8 +211,7 @@ async def restore_version(
                 )
 
             if result["restored"] and live_room is not None:
-                # The old Yjs document must never receive more updates.
-                # Existing clients reconnect with a fresh document generation.
+                # people in the room reconnect and get this new document
                 new_doc = RoomDoc()
                 new_doc.apply(restored_state)
                 hub._rooms[room.slug] = RoomState(
@@ -261,8 +260,7 @@ async def _commit_restored_version(db, room_id, version_id, restored_state, prev
         db.add(RoomSnapshot(room_id=room_id, state=restored_state))
     else:
         snapshot.state = restored_state
-    # Feature 9: saved with the snapshot, so browsers that were offline during the
-    # restore see a new generation and do not merge their old copy back in
+    # Feature 9: a new generation, so old offline copies are not merged back in
     generation = await start_new_generation(db, room_id)
     await db.commit()
     return {

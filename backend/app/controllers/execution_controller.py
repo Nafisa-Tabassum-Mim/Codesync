@@ -1,16 +1,4 @@
-"""Code execution routes (Feature 12: runs go through a job queue).
-
-    POST /api/jobs              queue a run       -> 202 + job (status "queued")
-    GET  /api/jobs/{id}         current status    -> job (+ result when finished)
-    POST /api/jobs/{id}/cancel  stop the run      -> job
-
-Every route needs a logged-in user (get_current_user returns 401 otherwise),
-and users only ever see their own jobs.
-
-Feature 13a: a user may press Run 10 times a minute; hitting that limit 3 times
-in 5 minutes pauses Run for 2 minutes (429 with retryAfter, see run_rate_limit).
-Requests that are too big are refused by RunRequestSizeLimit before being read.
-"""
+"""Feature 12: routes to start, check and cancel a run. Users only see their own runs."""
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
@@ -29,6 +17,7 @@ JobId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 QUEUE_DOWN = "The code runner queue is not available right now. Please try again later."
 
 
+#feature112
 @router.post("", response_model=JobResponse, status_code=202)
 async def submit_run(
     req: ExecuteRequest,

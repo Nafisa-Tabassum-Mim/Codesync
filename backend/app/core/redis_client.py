@@ -1,8 +1,4 @@
-"""Shared Redis connection and BullMQ queue (Feature 12).
-
-Both are created the first time they are needed, so importing this module
-does not require Redis to be running.
-"""
+"""Feature 12: the shared Redis connection and run queue, created when first needed."""
 import redis.asyncio as redis
 from bullmq import Queue
 

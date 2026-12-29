@@ -1,10 +1,4 @@
-"""Feature 13f: turn a person's changes in a room into activity feed rows.
-
-Typing sends an update on nearly every key, so edits are written at most once
-every WRITE_EVERY seconds per person and file. The feed still shows one
-"edited" row per file that moves to the top while they keep typing (see
-room_events.record_edit). Created, renamed and deleted files are written at once.
-"""
+"""Feature 13f: turns changes in a room into activity feed rows."""
 from __future__ import annotations
 
 import time
@@ -31,6 +25,7 @@ def _due(room_id: int, user_id: int, file: str, now: float) -> bool:
     return True
 
 
+#feature114
 async def record_changes(session_factory, room_id: int, user_id: int, changes: list[tuple], now: float | None = None) -> None:
     """changes come from RoomDoc.apply_tracked, e.g. [("edited", "main.py")]."""
     now = time.monotonic() if now is None else now

@@ -1,5 +1,4 @@
-// Feature 26: Explain this error. Small helpers kept out of the component so
-// they can be tested on their own.
+// Feature 26: small helpers for Explain this error
 
 export const AI_MAX_CODE_CHARS = 12_000 // ai_explain_service.MAX_CODE_CHARS
 const MAX_OUTPUT_CHARS = 20_000 // schemas/ai.py ExplainRequest.output
@@ -10,16 +9,14 @@ export function canExplain(result, isActive) {
   return Boolean((result.text ?? '').trim() || (result.message ?? '').trim())
 }
 
-// What the AI is told the run printed: the limit message (Feature 11) and the
-// output. Long output keeps its end, where the error usually is.
+// What the AI is told: the limit message and the end of the output
 export function outputForAi(result) {
   const parts = [result?.message, result?.text].filter((part) => part && part.trim())
   const text = parts.join('\n')
   return text.length > MAX_OUTPUT_CHARS ? text.slice(-MAX_OUTPUT_CHARS) : text
 }
 
-// Splits the answer into text and ``` code blocks, so code is shown in a box.
-// Everything is shown as plain text (never as HTML).
+// Splits the answer into text and code blocks
 export function splitAnswer(answer) {
   const pieces = []
   const pattern = /```[^\n`]*\n?([\s\S]*?)(?:```|$)/g
@@ -36,8 +33,7 @@ export function splitAnswer(answer) {
   return pieces
 }
 
-// Inside a text piece: **bold** and `code` become their own pieces. The
-// component shows them with <strong> and <code>, still as text, never as HTML.
+// Splits text into plain, **bold** and `code` pieces
 export function inlinePieces(text) {
   const pieces = []
   const pattern = /\*\*(.+?)\*\*|`([^`\n]+)`/g

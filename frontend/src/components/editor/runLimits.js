@@ -1,4 +1,4 @@
-// Feature 13a: the Run limits, as the backend applies them.
+// #feature113 the Run limits, as the backend applies them
 
 export const MAX_CODE_CHARS = 50_000 // execution_service.MAX_CODE
 export const SIZE_WARNING_CHARS = 40_000 // show the counter from here on
@@ -12,8 +12,7 @@ export function codeTooLargeMessage(chars) {
   return `Code too large: ${chars.toLocaleString('en-US')} characters (${MAX_CODE_CHARS.toLocaleString('en-US')} maximum)`
 }
 
-// The run limit's 429 answer, or null for any other error (the 2-job quota is
-// a 429 too, but it has no retryAfter and needs no countdown).
+// The run limit's 429 answer, or null for any other error
 export function readRunLimit(error, now = Date.now()) {
   const detail = error?.response?.data?.detail
   if (error?.response?.status !== 429 || !detail || typeof detail !== 'object') return null

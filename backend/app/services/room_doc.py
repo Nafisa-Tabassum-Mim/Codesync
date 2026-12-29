@@ -17,8 +17,7 @@ from pycrdt import Doc, Map, Text
 
 EMPTY_UPDATE = b"\x00\x00"  # what get_update() returns when nothing is new
 
-# the room's main file is the root "text"; its name depends on the language
-# (the same names as FILE_NAMES in the frontend's editor/constants.js)
+# the main file's name for each language (same as in the frontend)
 MAIN_FILE_NAMES = {
     "python": "main.py",
     "javascript": "main.js",
@@ -68,9 +67,9 @@ class RoomDoc:
             raise InvalidUpdate(str(exc)) from exc
         return self.doc.get_update(before)
 
+    #feature114
     def apply_tracked(self, update: bytes) -> tuple[bytes, list[tuple]]:
-        """Like apply, and also says what the update changed, for example
-        [("edited", "main.py"), ("file_renamed", "a.py", "b.py")]."""
+        """Like apply, and also returns which files the update changed."""
         self._names = self._file_names()  # a deleted file's name is gone after the update
         self._changes = []
         try:
@@ -151,8 +150,7 @@ class RoomDoc:
         return self.doc.get_update(before)
 
 def _tidy(changes: list[tuple]) -> list[tuple]:
-    """One entry per change, with the file id dropped. A file that was created
-    or deleted in the same update is not also reported as edited."""
+    """One entry per change; a new or deleted file is not also reported as edited."""
     created_or_deleted = {c[2] for c in changes if c[0] in (FILE_CREATED, FILE_DELETED)}
     out = []
     for change in changes:

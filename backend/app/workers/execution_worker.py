@@ -1,16 +1,4 @@
-"""Execution worker (Feature 12): takes jobs off the queue and runs them.
-
-Start it in its own terminal, next to the web server:
-
-    cd backend
-    python -m app.workers.execution_worker
-
-Why a separate process? Running untrusted code is slow and risky. If the web
-server ran it, a few users pressing Run would slow down everyone's requests.
-This worker runs at most WORKER_CONCURRENCY programs at a time; extra jobs wait
-in the queue with the status "queued". Every program gets its own new
-container, so jobs never share files, processes or memory (isolated workers).
-"""
+"""Feature 12: the worker. Takes runs out of the queue and runs them."""
 from __future__ import annotations
 
 import asyncio
@@ -40,6 +28,7 @@ async def _watch_for_cancel(redis, job_id: str, cancel_event: threading.Event) -
         await asyncio.sleep(CANCEL_CHECK_S)
 
 
+#feature112
 async def process(job, token) -> None:
     """BullMQ calls this for every job. `job.data` is what submit_job() queued."""
     data = job.data
@@ -49,8 +38,7 @@ async def process(job, token) -> None:
         if not await job_service.mark_running(redis, job_id):
             record = await job_service.load_job(redis, job_id)
             if record is not None and record.status == JobStatus.RUNNING:
-                # BullMQ gave us this job again because a worker crashed while
-                # running it. Do not run someone's code twice; report it instead.
+                # a worker crashed during this run: report it, do not run the code twice
                 await job_service.mark_failed(
                     redis,
                     job_id,

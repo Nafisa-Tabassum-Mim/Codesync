@@ -15,8 +15,7 @@ const features = [
 const DemoVideo = ({ onClose }) => {
   const videoRef = useRef(null)
 
-  // The click that opened the popup lets the browser play it with sound. If a
-  // browser still refuses, play it muted (the controls can turn sound on).
+  // play with sound; if the browser refuses, play muted
   useEffect(() => {
     const video = videoRef.current
     if (!video) return

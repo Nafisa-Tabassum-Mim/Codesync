@@ -25,14 +25,7 @@ const DENIED_CODES = [4401, 4403, 4404, 4409]
 const ORIGIN_REJECTED_CODE = 1008
 const REMOTE = 'remote' // origin tag: "this change came from the server"
 
-// Connection status (Feature 9):
-//   connecting    first connection to the room
-//   online        connected, catching up with the server
-//   live          connected and caught up ("Synced")
-//   reconnecting  the connection dropped; retrying with backoff
-//   offline       the browser has no internet; edits are kept on this device
-//   error         connection rejected (e.g. origin/policy error)
-//   denied        no access to this room
+// Feature 9 status: connecting, online, live, reconnecting, offline, error or denied
 
 const toBase64 = (bytes) => {
   let s = ''
@@ -82,7 +75,6 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       const ws = socketRef.current
       if (ws && ws.readyState === WebSocket.OPEN) ws.send(update)
       // typed while not connected: only this browser has it for now
-      // (not the saved copy that y-indexeddb loads back on page load)
       else if (!(origin instanceof IndexeddbPersistence)) setUnsyncedEdits(slug, true)
     }
     ydoc.on('update', onUpdate)
@@ -99,9 +91,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     let retryAttempt = 0
     let leaving = false
 
-    // ---- offline editing (Feature 9): keep the room's document in this browser
-    // (IndexedDB), so edits survive a refresh and going offline, and are sent to
-    // the server when the connection comes back.
+    // #feature116 offline editing: keep a copy of the room in this browser
     let persistence = null
     try {
       persistence = new IndexeddbPersistence(`codesync-room-${slug}`, ydoc)
@@ -193,8 +183,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
             return
           }
           if (msg.generation) setKnownGeneration(slug, msg.generation)
-          // push everything we have (covers edits made while offline or before a
-          // server restart); Yjs merges it with what others typed meanwhile
+          // send everything we have, including edits made offline
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(Y.encodeStateAsUpdate(ydoc))
           }
@@ -302,8 +291,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       connect()
     }
 
-    // ---- the room was restored: forget our copy and load the restored one.
-    // Edits the server never got are kept as "recovered edits" for the user.
+    // #feature116 the room was restored: load it, and keep edits the server never got
     const dropLocalCopy = async (generation, keepAsRecovered) => {
       if (leaving) return
       leaving = true
@@ -330,12 +318,11 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
       window.location.reload()
     }
 
-    // ---- going offline and back online
+    // #feature116 going offline and back online
     const goOffline = () => {
       clearTimeout(retryTimer)
       setStatus('offline')
-      // an open WebSocket is not always cut when the network goes (e.g. DevTools
-      // "Offline"), so close it: from now on edits are only saved on this device
+      // close the socket ourselves; the browser does not always do it
       socketRef.current?.close()
     }
     const goOnline = () => {
@@ -347,8 +334,7 @@ export function useRoomSocket(slug, { onOutput, seed } = {}) {
     window.addEventListener('offline', goOffline)
     window.addEventListener('online', goOnline)
 
-    // connect once the saved copy is loaded, so the server gets our offline edits
-    // first (and does not seed starter code into a room we already have locally)
+    // connect after the saved copy is loaded, so offline edits are sent first
     const start = () => {
       if (started) return
       started = true

@@ -1,13 +1,4 @@
-"""How often one user may press Run (Feature 13a: abuse protection).
-
-- At most RUNS_PER_MINUTE runs in any 60 seconds (a sliding window, so the
-  limit cannot be doubled by clicking just before and after a full minute).
-- Hitting that limit STRIKES_FOR_COOLDOWN times within STRIKE_WINDOW_S
-  pauses Run for COOLDOWN_S.
-
-The counts live in Redis, next to the 2-job quota from Feature 12, so every
-web server process sees the same numbers.
-"""
+"""Feature 13a: 10 runs a minute, and a 2 minute pause after hitting that 3 times."""
 from __future__ import annotations
 
 import math
@@ -56,6 +47,7 @@ class RunLimited(Exception):
         )
 
 
+#feature113
 async def check_and_count(redis: Redis, user_id: int, now: float | None = None) -> None:
     """Count one Run for this user, or raise RunLimited if it is not allowed now."""
     now = time.time() if now is None else now
@@ -65,8 +57,7 @@ async def check_and_count(redis: Redis, user_id: int, now: float | None = None) 
     if until is not None and float(until) > now:
         raise RunLimited(math.ceil(float(until) - now), cooldown=True)
 
-    # 2. add this run first and count afterwards, in one transaction, so two
-    #    clicks at the same moment cannot both slip under the limit
+    # 2. add this run first, then count, so two quick clicks cannot both get through
     key = runs_key(user_id)
     member = f"{now}:{uuid.uuid4().hex}"
     async with redis.pipeline(transaction=True) as pipe:

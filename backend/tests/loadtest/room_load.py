@@ -1,27 +1,4 @@
-"""Feature 20: load test for one CodeSync room.
-
-Puts up to 20 people (the room limit) in one room, has them all type at the
-same time, then has some of them press Run together, and reports:
-
-  * how long an edit takes to reach the other people in the room
-    (median, 95th percentile, slowest; and how long until EVERYONE has it),
-  * whether every edit reached everyone and all copies of the code ended the same,
-  * whether a 21st person is turned away (the 20-per-room limit),
-  * how long runs wait in the queue and how long they take,
-  * the server's own numbers from GET /api/stats while the test runs.
-
-Needs the backend running (and the worker + Docker for the run part):
-
-    cd backend
-    ./venv/Scripts/python.exe -m tests.loadtest.room_load
-    ./venv/Scripts/python.exe -m tests.loadtest.room_load --users 10 --edits 20 --runs 0
-
-It makes throwaway accounts (loadtest-...@example.com) and one room, and
-deletes both at the end (--keep-accounts keeps the accounts). Accounts people
-made by hand are never touched. The accounts are deleted straight from the
-database in backend/.env, so run the test on the server's machine. Exit code 0
-means every check passed.
-"""
+"""Feature 20: 20 people in one room type and press Run at the same time."""
 from __future__ import annotations
 
 import argparse
@@ -193,8 +170,7 @@ async def wait_for_everyone(people: list[Person], sent: dict, timeout: float) ->
 
 
 async def admit(owner: Person, slug: str, people: list[Person]) -> None:
-    """Let people in the way the app does: they open the owner's edit link,
-    which sends a join request, and the owner accepts every request."""
+    """People open the edit link and the owner accepts each request."""
     if not people:
         return
     code = (await owner.http.get(f"/api/rooms/{slug}/access")).raise_for_status().json()["edit_code"]

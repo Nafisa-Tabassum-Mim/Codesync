@@ -1,8 +1,4 @@
-"""Feature 20: live numbers about the running server, for load testing.
-
-Read only: it looks at the room hub and the run queue and changes nothing.
-Counts only, never names, room links or code, so any logged-in user may see it.
-"""
+"""Feature 20: live numbers about the server. Counts only, no names or code."""
 from __future__ import annotations
 
 import asyncio

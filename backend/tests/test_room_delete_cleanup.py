@@ -1,9 +1,4 @@
-"""Deleting a room removes everything that belongs to it, on SQLite too.
-
-SQLite only runs ON DELETE CASCADE when foreign keys are switched on for the
-connection. Without that, a deleted room's members and activity stayed in the
-database, and the next new room could get the same id and inherit them.
-"""
+"""Deleting a room removes everything that belongs to it, on SQLite too."""
 import asyncio
 
 from sqlalchemy import func, select

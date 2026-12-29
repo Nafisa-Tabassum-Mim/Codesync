@@ -163,8 +163,7 @@ const CodeEditor = ({
     [onEditorReady],
   )
 
-  // tell the page who is connected (the header shows it), and hand it the
-  // shared socket so room features (chat, voice) can send and listen
+  // give the page the list of people and the shared socket
   useEffect(() => {
     onLive?.({ status, error: socketError, presence, role: effectiveRole, reconnect, sendJson, subscribe })
   }, [status, socketError, presence, effectiveRole, reconnect, sendJson, subscribe, onLive])

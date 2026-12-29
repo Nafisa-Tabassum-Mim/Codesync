@@ -205,7 +205,7 @@ const Output = ({
         )
       )}
 
-      {/* Feature 12: input for the program */}
+      {/* #feature112 input for the program */}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="stdin" className="text-xs font-medium text-gray-300">
           Input (stdin)
@@ -273,7 +273,7 @@ const Output = ({
           )}
         </div>
 
-        {/* Feature 11: the limits that applied to this run */}
+        {/* #feature111 the limits that applied to this run */}
         {result?.limits && !isActive && (
           <p className="border-t border-white/10 px-4 py-1.5 text-[11px] text-gray-500">
             Limits: {result.limits}

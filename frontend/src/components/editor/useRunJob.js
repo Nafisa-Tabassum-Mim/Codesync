@@ -7,8 +7,7 @@ export const FINISHED = ['completed', 'failed', 'cancelled']
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// Feature 12: runs code as a queued job. Submit it, then ask the server for
-// its status every half second until it is completed, failed or cancelled.
+// Feature 12: sends a run, then asks for its status every half second
 export function useRunJob({ onFinished } = {}) {
   const [job, setJob] = useState(null) // the latest status from the server
   const activeIdRef = useRef(null) // the job we are still waiting for

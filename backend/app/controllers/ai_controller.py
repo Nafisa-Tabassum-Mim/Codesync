@@ -1,10 +1,4 @@
-"""Explain this error (Feature 26).
-
-    POST /api/rooms/{slug}/explain   {language, code, output} -> {explanation, model, remaining}
-
-Only people in the room may ask (anyone else gets 404, the same answer as a
-room that does not exist). Limits answer 429 with retryAfter, like Run (13a).
-"""
+"""Feature 26: the route behind "Explain this error". Only people in the room may ask."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +12,7 @@ from app.services import collab_service
 router = APIRouter(prefix="/api/rooms", tags=["ai"])
 
 
+#feature115
 @router.post("/{slug}/explain", response_model=ExplainResponse)
 async def explain_error(
     slug: str,

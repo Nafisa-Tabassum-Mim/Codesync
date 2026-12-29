@@ -1,8 +1,6 @@
 import { useState } from 'react'
 
-// Popup the room owner sees when someone asks to join, like "Admit" in a
-// video call. Stays until the owner admits, denies or closes it; closed
-// requests are still in the Activity panel.
+// Popup the room owner sees when someone asks to join
 export default function JoinRequestToast({ request, onAdmit, onDeny, onDone }) {
   const [busy, setBusy] = useState(null) // 'admit' | 'deny' | null
   const [error, setError] = useState('')

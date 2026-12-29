@@ -1,23 +1,4 @@
-"""Activity feed (Feature 13f): record what happens in a room and list it.
-
-Recorded here (table room_events), so the feed says who did what to the code:
-    edited            who changed which file. Typing in one file is one row that
-                      moves to the top while the person keeps going (room socket)
-    file_created      who added a file (room socket)
-    file_renamed      who renamed a file, from what to what (room socket)
-    file_deleted      who deleted a file (room socket)
-    language          who switched the room's language, from what to what (room socket)
-    version_saved     the owner saved a version (Feature 15)
-    version_restored  the owner restored a version (Feature 15)
-Read from existing tables, so nothing new is written for them:
-    created           rooms.created_at
-    joined            room_members.joined_at (only the first time someone joins)
-
-Runs are not recorded: who pressed Run says nothing about who wrote the code.
-Older "run" rows are left alone but never shown.
-
-Only people in a room (the owner and members) ever see its events.
-"""
+"""Feature 13f: records what people change in a room and lists it."""
 from __future__ import annotations
 
 import logging
@@ -66,6 +47,7 @@ def clean_detail(kind: str, detail: dict) -> dict:
     return {key: value for key, value in out.items() if value is not None}
 
 
+#feature114
 async def record_event(db: AsyncSession, room_id: int, user_id: int, kind: str, detail: dict) -> None:
     """Add an event (the caller commits) and drop the room's oldest past the limit."""
     if kind not in KINDS:
@@ -86,8 +68,7 @@ async def record_event(db: AsyncSession, room_id: int, user_id: int, kind: str, 
 
 
 async def record_edit(db: AsyncSession, room_id: int, user_id: int, file: str) -> None:
-    """"Dania edited main.py": if she already has a row for this file from the
-    last EDIT_SESSION, move it to now instead of adding another (the caller commits)."""
+    """Editing the same file again within EDIT_SESSION moves the old row up instead of adding one."""
     now = utcnow()
     recent = (
         await db.scalars(
@@ -129,6 +110,7 @@ def _iso(moment: datetime) -> str:
     return moment.isoformat()
 
 
+#feature114
 async def list_feed(db: AsyncSession, user: User, room_slug: str | None = None, limit: int = 50) -> dict:
     """Newest first: the events of every room the user owns or has joined (or one room)."""
     limit = max(1, min(limit, MAX_FEED))

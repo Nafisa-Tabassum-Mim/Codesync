@@ -1,8 +1,4 @@
-"""Feature 9: the stored generation of each room's document.
-
-Neither function commits: the caller commits, so a restore saves the new
-snapshot and the new generation together.
-"""
+"""Feature 9: the stored generation of each room's document. The caller commits."""
 import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +10,7 @@ def _new_id() -> str:
     return uuid.uuid4().hex
 
 
+#feature116
 async def get_generation(db: AsyncSession, room_id: int) -> str:
     """The room's current generation; a room that has none yet gets one."""
     row = await db.get(RoomGeneration, room_id)

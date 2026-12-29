@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Clock3, RefreshCw, RotateCcw, Save, X } from 'lucide-react'
-import { request } from '../services/apiClient'
+import { listVersions, restoreVersion, saveVersion } from '../services/versionService'
 
 export default function VersionHistory({ roomId, isOwner, onClose }) {
   const [versions, setVersions] = useState([])
@@ -12,7 +12,7 @@ export default function VersionHistory({ roomId, isOwner, onClose }) {
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
-      const items = await request(`/rooms/${roomId}/versions`)
+      const items = await listVersions(roomId)
       setVersions(items)
       setMessage('')
     } catch (error) {
@@ -27,10 +27,10 @@ export default function VersionHistory({ roomId, isOwner, onClose }) {
     refresh()
   }, [refresh])
 
-  const saveVersion = async () => {
+  const save = async () => {
     setSaving(true)
     try {
-      const result = await request(`/rooms/${roomId}/versions`, { method: 'POST' })
+      const result = await saveVersion(roomId)
       await refresh()
       setMessage(result.saved ? 'Version saved.' : 'This version is already saved.')
     } catch (error) {
@@ -45,7 +45,7 @@ export default function VersionHistory({ roomId, isOwner, onClose }) {
     setRestoring(versionId)
     setMessage('')
     try {
-      const result = await request(`/rooms/${roomId}/versions/${versionId}/restore`, { method: 'POST' })
+      const result = await restoreVersion(roomId, versionId)
       if (result.restored) {
         window.location.reload()
         return
@@ -70,7 +70,7 @@ export default function VersionHistory({ roomId, isOwner, onClose }) {
         <p className="mt-2 text-sm text-gray-400">Saved checkpoints for this room.</p>
         <div className="mt-5 flex gap-2">
           {isOwner && (
-            <button type="button" disabled={saving} onClick={saveVersion} className="flex items-center gap-2 rounded-lg bg-orange-400 px-3 py-2 text-sm font-semibold text-[#1a1208] disabled:opacity-50">
+            <button type="button" disabled={saving} onClick={save} className="flex items-center gap-2 rounded-lg bg-orange-400 px-3 py-2 text-sm font-semibold text-[#1a1208] disabled:opacity-50">
               <Save size={15} /> {saving ? 'Saving...' : 'Save Version'}
             </button>
           )}

@@ -1,9 +1,4 @@
-"""Feature 26: Explain this error (Groq).
-
-A room member sends a failed run's code and output; the server checks the
-limits, asks Groq and returns the answer. Groq is replaced by a fake HTTP
-server (httpx.MockTransport), so these tests need no API key and no internet.
-"""
+"""Feature 26: Explain this error. Groq is replaced by a fake, so no key is needed."""
 import asyncio
 import json
 from datetime import datetime, timedelta
@@ -302,8 +297,7 @@ def test_daily_limit_protects_the_shared_free_quota():
 
 
 def test_a_request_counts_itself_after_requests_already_saved():
-    """Write first, count afterwards: a request that arrives while two others
-    were just saved sees them and is refused (the same idea as Run in 13a)."""
+    """A request that arrives while two others were just saved is refused."""
     fake = FakeGroq()
 
     async def test(sessions, app, current):

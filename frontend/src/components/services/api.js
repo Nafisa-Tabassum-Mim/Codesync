@@ -3,8 +3,7 @@ import axios from "axios";
 
 const API = axios.create({ baseURL: "/api", withCredentials: true });
 
-// Feature 12: code runs as a queued job.
-// submitRun -> poll getRun until the status is final -> (optional) cancelRun
+// Feature 12: submitRun, then getRun until it is finished; cancelRun stops it
 export const submitRun = async (language, sourceCode, stdin) => {
   const response = await API.post("/jobs", { language, sourceCode, stdin });
   return response.data;

@@ -97,8 +97,7 @@ class CollabHub:
                 return state
             async with SessionLocal() as db:
                 saved = await load_snapshot(db, room_id)
-                # Feature 9: the stored generation, so a restart keeps it and
-                # browsers merge their offline edits instead of dropping them
+                # Feature 9: a restart keeps the generation, so offline edits still merge
                 generation = await get_generation(db, room_id)
                 await db.commit()
             doc = RoomDoc()

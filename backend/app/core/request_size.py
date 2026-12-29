@@ -1,15 +1,4 @@
-"""Refuse oversized Run requests (Feature 13a).
-
-The 50,000-character check in job_service only runs after FastAPI has parsed
-the whole JSON body, so a 100 MB request would be loaded into memory first.
-This middleware reads POST /api/jobs itself, keeps at most max_bytes of it,
-and answers 413 when the body is bigger.
-
-An oversized body is still read to the end, but thrown away chunk by chunk
-instead of stored: answering before the client has finished sending makes
-proxies (like Vite's dev proxy) report a broken connection (502) instead of
-our message.
-"""
+"""Feature 13a: refuses a Run request that is too big."""
 import json
 
 from app.services.execution_service import CODE_TOO_LARGE_MESSAGE, MAX_RUN_REQUEST_BYTES
@@ -17,6 +6,7 @@ from app.services.execution_service import CODE_TOO_LARGE_MESSAGE, MAX_RUN_REQUE
 RUN_PATH = "/api/jobs"
 
 
+#feature113
 class RunRequestSizeLimit:
     def __init__(self, app, max_bytes: int = MAX_RUN_REQUEST_BYTES):
         self.app = app

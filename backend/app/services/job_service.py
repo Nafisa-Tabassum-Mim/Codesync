@@ -1,19 +1,4 @@
-"""Feature 12: the job queue behind "Run Code".
-
-The web server never runs code itself:
-
-  1. submit_job() checks the request and the user's quota, saves a job record
-     in Redis (status "queued") and adds the job to the BullMQ queue.
-  2. The worker process (app/workers/execution_worker.py) takes the job off the
-     queue, marks it "running", runs it in Docker and saves the result.
-  3. The browser asks get_job() for the status every half second until the
-     status is final. cancel_job() stops a job that is waiting or running.
-
-The web server and the worker can change the same record at the same moment
-(for example: the user cancels just as the worker starts the job). Every
-status change therefore goes through _transition(), which only writes if the
-status is still what we expect.
-"""
+"""Feature 12: the job queue behind Run Code."""
 from __future__ import annotations
 
 import json
@@ -40,14 +25,14 @@ class JobNotFound(Exception):
     pass
 
 
-# ---- per-user quota -------------------------------------------------------------
-# One sorted set per user: member = job id, score = when it was submitted.
+# ---- per-user quota: one sorted set per user (job id, time submitted)
 
 
 def _quota_key(user_id: int) -> str:
     return f"codesync:user:{user_id}:active_jobs"
 
 
+#feature112
 async def _reserve_quota(redis: Redis, user_id: int, job_id: str, max_active: int) -> None:
     key = _quota_key(user_id)
     now = time.time()
@@ -90,11 +75,7 @@ async def load_job(redis: Redis, job_id: str) -> ExecutionJob | None:
 async def _transition(
     redis: Redis, job_id: str, expected: set[JobStatus], changes: dict[str, str]
 ) -> bool:
-    """Write `changes` only if the job's status is still one of `expected`.
-
-    WATCH makes Redis cancel our write (WatchError) if anyone changes the record
-    between our read and our write. Then we read it again and decide again.
-    """
+    """Write `changes` only if the job's status is still one of `expected`."""
     key = job_key(job_id)
     allowed = {status.value for status in expected}
     async with redis.pipeline(transaction=True) as pipe:

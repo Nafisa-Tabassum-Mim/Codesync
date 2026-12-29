@@ -1,9 +1,4 @@
-"""Joining again after leaving a room, or after being removed and allowed back.
-
-Someone who was approved once and is no longer a member asks again, and the
-owner decides again (a new pending request). Someone who was denied gets a
-clear 403 on both join paths, never a 500.
-"""
+"""Joining again after leaving a room, or after being removed and allowed back."""
 import asyncio
 
 from fastapi import FastAPI

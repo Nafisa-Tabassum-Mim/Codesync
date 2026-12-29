@@ -1,10 +1,4 @@
-"""Two join calls from the same person at the same moment.
-
-In `npm run dev` React runs the room page's join twice, so two requests race
-to create the same join request. The second one hits the unique
-(room_id, user_id) index; it must answer with the request the first one made,
-not crash with a 500.
-"""
+"""Two join calls from the same person at the same moment make one request, not an error."""
 import asyncio
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine

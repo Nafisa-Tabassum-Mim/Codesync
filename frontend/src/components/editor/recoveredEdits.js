@@ -1,6 +1,4 @@
-// Feature 9: offline edits that could not be merged because the room was
-// restored (Feature 15) while this browser was away. They are kept on this
-// device, never sent to the room, until the user adds them back or deletes them.
+// #feature116 offline edits kept on this device because the room was restored
 import * as Y from 'yjs'
 import { createWorkspaceFile } from './workspaceFiles.js'
 import { createWorkspaceZip } from './workspaceZip.js'

@@ -1,20 +1,4 @@
-"""Runs one program in a fresh Docker container with resource limits (Feature 11).
-
-How one run works:
-1. The source code is written to a new temporary folder on the host, which is
-   mounted read-only into the container at /code. (Before, the code was sent
-   through stdin, which left no way to give the program its own input.)
-2. The program's stdin text is piped into the container.
-3. stdout and stderr are read while the program runs. If together they pass
-   the output limit, the container is killed straight away.
-4. A watchdog kills the container when the total-time limit passes.
-5. Afterwards `docker inspect` says whether the kernel killed the program for
-   using too much memory, and resource_limits.classify() turns all of this
-   into a verdict and a message for the user.
-
-The code is never put into a shell command: Docker gets a list of arguments
-and the code only travels as a file.
-"""
+"""Feature 11: runs one program in its own Docker container, with limits."""
 from __future__ import annotations
 
 import asyncio
@@ -44,8 +28,7 @@ DOCKER = "docker"  # the Docker command; tests change it
 MAX_CODE = 50_000
 MAX_STDIN_BYTES = 64 * 1024
 CODE_TOO_LARGE_MESSAGE = f"Code too large ({MAX_CODE:,} characters maximum)"
-# Feature 13a: a Run request bigger than this is refused before it is even read.
-# JSON can need up to 6 bytes for one character (an escape like \u0000).
+# Feature 13a: the biggest Run request allowed (one character can take 6 bytes in JSON)
 MAX_RUN_REQUEST_BYTES = 6 * (MAX_CODE + MAX_STDIN_BYTES) + 4 * 1024
 KILL_GRACE_S = 5  # how long to keep trying `docker kill` before giving up
 SANDBOX_LABEL = "codesync.sandbox=1"
@@ -67,8 +50,7 @@ RUNNERS: dict[str, Runner] = {
         "main.ts",
         ("node", "--disable-warning=ExperimentalWarning", "/code/main.ts"),
     ),
-    # Java 11+ runs a single .java file directly; the class name does not have
-    # to match the file name in this mode
+    # Java 11+ runs a single .java file directly, whatever the class is called
     "java": Runner(
         "eclipse-temurin:21-jdk-alpine",
         "Main.java",
@@ -117,10 +99,7 @@ class ExecutionResult:
         }
 
 
-# ---------------------------------------------------------------------------
-# Part 1: run any command with stdin, an output cap and a time limit.
-# It does not know about Docker, so tests can use a plain local process.
-# ---------------------------------------------------------------------------
+# ---- Part 1: run any command with stdin, an output cap and a time limit
 
 
 @dataclass
@@ -146,8 +125,7 @@ class _OutputCollector:
         self._on_exceeded = on_exceeded
 
     def read(self, stream, name: str) -> None:
-        # keep reading after the limit, so the program never blocks on a full
-        # pipe before it is killed; the extra bytes are thrown away
+        # keep reading after the limit, so the program never blocks on a full pipe
         while chunk := stream.read1(4096):
             with self._lock:
                 room = self.limit - self.total
@@ -164,6 +142,7 @@ class _OutputCollector:
         return b"".join(self.parts[name])
 
 
+#feature112
 def _feed_stdin(stream, data: bytes) -> None:
     try:
         if data:
@@ -177,6 +156,7 @@ def _feed_stdin(stream, data: bytes) -> None:
             pass
 
 
+#feature111
 def run_process(
     args: list[str],
     stdin_data: bytes,
@@ -186,12 +166,7 @@ def run_process(
     kill: Callable[[subprocess.Popen], None],
     cancel_event: threading.Event | None = None,
 ) -> ProcessRun:
-    """Run `args`, feed it stdin_data and collect its output under the limits.
-
-    `kill(proc)` must stop the program. For Docker it runs `docker kill`,
-    because killing only the docker client would leave the container running.
-    Setting `cancel_event` (Feature 12: the user pressed Cancel) stops it too.
-    """
+    """Run `args` with stdin_data and collect its output under the limits."""
     started = time.monotonic()
     proc = subprocess.Popen(
         args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
@@ -253,11 +228,10 @@ def run_process(
     )
 
 
-# ---------------------------------------------------------------------------
-# Part 2: Docker
-# ---------------------------------------------------------------------------
+# ---- Part 2: Docker
 
 
+#feature113
 def build_docker_args(name: str, runner: Runner, limits: ResourceLimits, code_dir: str) -> list[str]:
     return [
         DOCKER, "run", "-i",
@@ -310,11 +284,7 @@ _image_lock = threading.Lock()
 
 
 def _ensure_image(image: str) -> None:
-    """Download a language image before its first run, outside the time limit.
-
-    Without this, the very first run of a language would spend its whole time
-    limit downloading the image and be reported as "Time limit exceeded".
-    """
+    """Download a language image before its first run, so the download does not use up the time limit."""
     with _image_lock:
         if image in _ready_images:
             return
@@ -330,6 +300,7 @@ def _ensure_image(image: str) -> None:
         _ready_images.add(image)
 
 
+#feature112
 def _run_sync(
     runner: Runner,
     limits: ResourceLimits,

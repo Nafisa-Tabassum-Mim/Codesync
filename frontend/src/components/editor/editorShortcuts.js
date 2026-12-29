@@ -10,8 +10,7 @@ export function isSaveShortcut(e) {
   return (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key?.toLowerCase() === 's'
 }
 
-// A name that is safe to save on any computer: no folders, no characters
-// Windows refuses, and never empty.
+// A file name that is safe on any computer
 export function safeFileName(name, fallback = 'main.txt') {
   const cleaned = String(name ?? '')
     .split(/[\\/]/)
@@ -32,10 +31,7 @@ export function downloadTextFile(name, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-// The editor's right-click "Paste" runs Monaco's paste command, which does
-// nothing in Chrome (only Ctrl+V works, because the browser handles that one).
-// This replaces that command with one that reads the clipboard itself.
-// Returns a disposable; Ctrl+V is not affected.
+// Makes the editor's right-click "Paste" work in Chrome. Ctrl+V is not affected.
 export function fixContextMenuPaste(monaco, editor, onBlocked) {
   return monaco.editor.registerCommand('editor.action.clipboardPasteAction', async () => {
     if (editor.getOption(monaco.editor.EditorOption.readOnly)) return

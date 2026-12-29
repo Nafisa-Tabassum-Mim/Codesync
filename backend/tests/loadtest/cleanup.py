@@ -1,19 +1,4 @@
-"""Feature 20: delete the throwaway accounts the load test makes.
-
-The load test deletes its own accounts when it finishes. This also clears ones
-left over from earlier runs (or a run that was stopped half way):
-
-    cd backend
-    ./venv/Scripts/python.exe -m tests.loadtest.cleanup
-
-Only accounts whose email has the exact load-test shape are touched,
-loadtest-<14 digits>-<6 letters/digits>-<number>@example.com, so accounts
-people made by hand are never deleted. Deleting an account also deletes its
-rooms, memberships and activity (ON DELETE CASCADE).
-
-It works on the database in backend/.env, so run it on the machine whose
-database the load test used.
-"""
+"""Feature 20: deletes the accounts the load test made, and no others."""
 from __future__ import annotations
 
 import asyncio
