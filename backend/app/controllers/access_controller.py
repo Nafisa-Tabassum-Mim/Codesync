@@ -1,25 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
+from app.schemas.access import ApprovalRequest, ChangeRoleRequest, SetPasswordRequest
 from app.services import access_service
 
 router = APIRouter(prefix="/api/rooms", tags=["access"])
-
-
-class SetPasswordRequest(BaseModel):
-    password: str | None = None
-
-
-class ChangeRoleRequest(BaseModel):
-    role: str
-
-
-class ApprovalRequest(BaseModel):
-    require_approval: bool
 
 
 @router.get("/{slug}/access")

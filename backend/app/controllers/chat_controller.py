@@ -1,18 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User
+from app.schemas.chat import CreateMessageRequest
 from app.services import chat_service
 from app.services.collab_service import hub
 
 router = APIRouter(prefix="/api/rooms", tags=["chat"])
-
-
-class CreateMessageRequest(BaseModel):
-    text: str
 
 
 @router.get("/{slug}/messages")
